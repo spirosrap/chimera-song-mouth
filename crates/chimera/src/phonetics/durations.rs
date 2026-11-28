@@ -16,6 +16,10 @@ use std::collections::BTreeMap;
 const CLEAR_UNSTRESSED: f64 = 1.7;
 const CLEAR_STRESSED: f64 = 1.4;
 
+/// Floor (ms) for an English unstressed vowel between a voiceless stop or affricate and
+/// the next stop or affricate. The release and early closure both cut into the nucleus.
+const BETWEEN_STOPS_MIN_MS: f64 = 100.0;
+
 /// Klatt's inherent / minimum durations (ms).
 fn table(ipa: &str) -> Option<(f64, f64)> {
     Some(match ipa {
@@ -110,6 +114,10 @@ pub struct SegInfo {
 
 /// Durations (s) for one phrase of segments (explicit `dur` values are kept).
 pub fn klatt_durations(segs: &[Segment], info: impl Fn(&Segment) -> SegInfo) -> Vec<f64> {
+    speech_durations(segs, info, false)
+}
+
+pub(super) fn speech_durations(segs: &[Segment], info: impl Fn(&Segment) -> SegInfo, english_speech: bool) -> Vec<f64> {
     let n = segs.len();
     let inf: Vec<SegInfo> = segs.iter().map(info).collect();
     // words: index ranges split after wordEnd
@@ -200,6 +208,16 @@ pub fn klatt_durations(segs: &[Segment], info: impl Fn(&Segment) -> SegInfo) -> 
                 // Clear speech: a talker who needs to be understood lengthens vowels, the reduced
                 // ones most (Picheny, Durlach & Braida 1986), and leaves consonants about as they are.
                 d *= if stress == 0 { CLEAR_UNSTRESSED } else { CLEAR_STRESSED };
+                // Leave a short English nucleus room to voice between the preceding release
+                // and the early closure of the next stop. (This edition: the floor is on the
+                // clear-speech length, the time the vowel really has; flooring before the scale
+                // would make it 170 ms.)
+                if english_speech && stress == 0
+                    && pv.is_some_and(|pv| matches!(pv.manner, Some(Manner::Stop | Manner::Affricate)) && pv.voiced != Some(true))
+                    && inf.get(i + 1).is_some_and(|nx| matches!(nx.manner, Some(Manner::Stop | Manner::Affricate)))
+                {
+                    d = d.max(BETWEEN_STOPS_MIN_MS);
+                }
                 return d / 1000.0;
             }
             // consonants
