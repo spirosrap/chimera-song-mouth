@@ -105,17 +105,31 @@ fn english_speech_timing_is_opt_in_and_excludes_sung_and_open_ended_plans() {
         let plan = plan_utterance(&segs, &options);
         let v = &plan.segments[2];
         let dur = v.t1 - v.t0;
-        assert!((dur - 0.058_588_56).abs() < 1e-9, "ʌ duration {:.4} ms", 1000.0 * dur);
+        // This edition speaks vowels at clear-speech length (`durations.rs`, unstressed x 1.7):
+        // upstream's 58.58856 ms is 99.600552 ms here (measured 2026-11-29), still under the
+        // 100 ms floor, so the test still shows the floor is off in these three plans.
+        assert!((dur - 0.099_600_552).abs() < 1e-9, "ʌ duration {:.4} ms", 1000.0 * dur);
         assert_eq!(aspiration(&plan.gestures), 0.36);
     }
 }
 
 #[test]
 fn weak_vowel_floor_includes_affricates() {
-    let segs = tokenize_ipa("ˈætʃʌˌdʒɔn");
     let options = PlanOptions { body: BodyMix::FEMALE, english_speech: true, ..Default::default() };
-    let plan = plan_utterance(&segs, &options);
-    let v = &plan.segments[2];
-    assert_eq!(v.ipa, "ʌ");
-    assert!((v.t1 - v.t0 - 0.1).abs() < 1e-9);
+    let weak_vowel = |ipa: &str, options: &PlanOptions| {
+        let plan = plan_utterance(&tokenize_ipa(ipa), options);
+        let v = &plan.segments[2];
+        assert_eq!(v.ipa, "ʌ");
+        v.t1 - v.t0
+    };
+    // This edition speaks vowels at clear-speech length (`durations.rs`, unstressed x 1.7), so
+    // upstream's word no longer reaches the floor: its ʌ before the voiced /dʒ/ is 63.30096 ms
+    // upstream (floored to 100) and 107.611632 ms here, with the floor or without (measured
+    // 2026-11-29). It must not be shortened to the floor.
+    assert!((weak_vowel("ˈætʃʌˌdʒɔn", &options) - 0.107_611_632).abs() < 1e-9);
+    // Between two voiceless affricates the edition's vowel is 99.600552 ms without the floor
+    // and 100 ms with it: this is the pair that shows the floor counts affricates here.
+    let off = PlanOptions { english_speech: false, ..options.clone() };
+    assert!((weak_vowel("ˈætʃʌˌtʃɔn", &off) - 0.099_600_552).abs() < 1e-9);
+    assert!((weak_vowel("ˈætʃʌˌtʃɔn", &options) - 0.1).abs() < 1e-9);
 }
