@@ -8,137 +8,88 @@ not merge unrelated histories or replace this tree with an upstream checkout.
 
 ## Latest synchronization
 
-Checked on 2026-11-29, through `1061b9872ef02d9d1be41ee0794a6487559ceb20`
-(three first-parent commits after `720b241`, all merge commits: `68b4bc7` (upstream PR #189),
-`fd4ae29` (PR #129) and `1061b98` (PR #191), each imported with `git cherry-pick -x -m 1`;
-nothing left out).
+Checked on 2026-12-01, through `3bcba2f0276c6c182e4f14b33b661cbb425c56a1`
+(one first-parent commit after `1061b98`, a merge commit: `3bcba2f` (upstream PR #195), imported
+with `git cherry-pick -x -m 1`; nothing left out).
 
 What came in:
 
-- **English speech: which stops get a puff of air, and a floor under the shortest vowels**
-  (PR #191; `crates/chimera/src/phonetics/planner.rs`, `durations.rs`, `english.rs`, `mod.rs`).
-  Three things, all behind a new switch (`english_speech` in Rust, `englishSpeech` in the page)
-  that is off unless a caller sets it:
-  - A voiceless stop (p, t, k) is aspirated at the start of a word, or before a stressed vowel,
-    also through a consonant group English allows there ("play", "apply", "betray": these were
-    not aspirated before, the old rule only looked one sound ahead), and not after s. A stop
-    before an unstressed vowel inside a word is no longer aspirated ("happy", "actor", "doctor",
-    "after": the folds part to 0.22 where they went to 0.36).
-  - An unstressed vowel between a voiceless stop or affricate and another stop or affricate
-    lasts at least 100 ms, so it has time to sound between the first one's release and the next
-    one's closure.
-  - In a hyphenated word the second part starts like a word ("up-to-go" keeps its t, no tap).
+- **Lyrics: a hold mark standing alone right before punctuation now holds its note** (PR #195;
+  `crates/chimera/src/phonetics/syllables.rs`, a new test in `crates/chimera/tests/syllables.rs`,
+  one sentence in `docs/language-front-ends.md`). In sung lyrics a `~` or `-` by itself means
+  "keep the last syllable for one more note". It counted only with a space (or the text's edge)
+  on both sides, so a hold written just before a comma or full stop was dropped without a word:
+  "star ~, how" was read as star, how, one syllable short, and every word after it moved one
+  note early. A lone mark may now be followed by punctuation (`. , ; : ! ?`, a line end was
+  already allowed, and the full-width forms `，。！？；：、`), and the phrase ends after the
+  held note. A mark stuck to a word ("star~,", "~f") still holds nothing, as before.
+  Measured with the engine before and after: "star ~, how", "star -, how" and "star ~。how"
+  read star, how before and star, ~, how now; "star ~ , how" and "star~, how" read the same in
+  both.
 
-  The switch is set by Speak for English text and for IPA input (not for Turkish), by
-  `chimera render text` and `render speech`, and by the plugin. Singing, live notes and every
-  caller that does not set it plan exactly as before. **This edition's own callers do not set
-  it**: scene dialogue (`src/scene/dialogue.ts`, `src/scene/clarity.ts`), the band's spoken
-  lines (`src/band/planning.ts`) and the scene render tools (`tools/render-*-scene.ts`). They
-  were left as they are (the import adds upstream's changes only), so a spoken scene rendered
-  again would still get the old consonants. Whether they should use the new rule is the
-  owner's decision; it is one option at each call.
-- **Singing: the breath out at a comma no longer cuts into the next note** (PR #129;
-  `crates/chimera/src/phonetics/sing.rs`). Inside a song, where a phrase ends and another
-  follows, the folds part for a moment. When the next phrase's first consonant began before
-  they could close again, the next note lost level (upstream's test: sixteenth notes separated
-  by commas lost more than 6 dB). Now that parting is left out when it cannot start before the
-  next sound, and made shorter and weaker when it only partly fits. A song's last breath out is
-  unchanged. Four new tests in `crates/chimera/tests/sung_release.rs`.
-- **The MusicXML converter (`tools/musicxml-to-notes.ts`, a developer tool)**: its error for a
-  measure skipped by repeat endings now ends "or write out the repeats." (PR #189).
+  It reaches lyrics typed into Sing, `chimera render notes`, `chimera syllables` and the plugin.
+  Speech does not go through this code. Greek lyrics do not either: this edition's own reader
+  (`src/phonetics/greek.ts`) takes every `~` or `-` outside a word as a hold and already kept
+  one before a comma.
 
-Conflicts and what was adapted:
+Conflicts and what was adapted: none. The pick applied clean, nothing in this edition needed
+changing, no golden fixture changed (upstream changed none either), nothing under `public/`
+changed and no workflow file came with it. The three files the commit touches are
+byte-identical to upstream's at `3bcba2f`.
 
-- `crates/chimera/src/phonetics/durations.rs` (PR #191): upstream's floor landed on the line
-  where this edition multiplies vowels to clear-speech length (unstressed x 1.7, stressed
-  x 1.4). Both are kept, the scale first and the floor on the result: the floor is about the
-  time the vowel really has, and the other order would make such a vowel 170 ms. So here the
-  floor rarely does anything: the shortest case upstream fixed (58.59 ms there) was already
-  99.60 ms in this edition and is now 100 ms, and none of the judge's 80 sentences changed
-  length by a sample.
-- Two of upstream's new tests in `crates/chimera/tests/aspiration.rs` assert upstream's shorter
-  vowels and failed here for that reason alone; they now carry this edition's measured lengths
-  with the reason in a comment (separate commit after the picks):
-  `english_speech_timing_is_opt_in…` expects 99.600552 ms where upstream has 58.58856 ms
-  (x 1.7), and `weak_vowel_floor_includes_affricates` expects 107.611632 ms for upstream's word
-  (63.30096 ms upstream; here above the floor with or without the switch) and gains a second
-  word, tʃ-ʌ-tʃ, which is 99.600552 ms without the floor and 100 ms with it, so the floor is
-  still tested on affricates.
-- `crates/chimera/tests/golden/planning.json` (PR #129): the edition's fixture was kept and
-  re-blessed twice with that one commit applied (identical both times). The bless changed the
-  seven songs and nothing else: 5,994 values in the same seven groups as upstream's own change,
-  and the songs section is byte-identical to upstream's after it (it was identical before,
-  too: singing does not use the clear-speech lengths). In "Made of air" one of the
-  four breaths out between phrases went, two shrank to almost nothing and one became 40 ms
-  shorter; "Twinkle, twinkle" lost its one and the melisma song its two; no segment moved.
-- `phonetics-g2p.json` and `phonetics-phrases.json` (PR #191, ten markers for the second part
-  of hyphenated words) applied as they are and equal upstream's; PR #191 does not change
-  `planning.json`, and the planning golden passes unblessed with it.
-
-Everything else is byte-identical to upstream's at `1061b98` except `src/wasm/engine.ts`,
-which differs only by the edition's earlier additions. Nothing under `public/` changed, no
-workflow file came with the range.
+What it does to this edition's own material: nothing. No lyric text stored in this repository
+has a lone mark before punctuation (searched: every string in every JSON file under `public/`,
+and the source, tools, tests and docs as text; the only places are upstream's new test, its
+comment and its doc sentence). As a second check, all 11,007 lyric, caption and line texts in
+the 468 JSON files under `public/`, and the seven demo songs' words, were read by the engine
+from before the import and by the new one, as English and as Turkish: the two outputs are
+byte-identical. The prepared songs and scenes are recordings in any case: none was
+re-rendered.
 
 `src/wasm/chimera.wasm` is rebuilt (Arch `rust` and `rust-wasm` 1.99.1; sha256 in
-`PROVENANCE.json`): 1,251,961 bytes, 305 more than before.
+`PROVENANCE.json`): 1,253,026 bytes, 1,065 more than before.
 
-The sound, measured against yesterday's engine (the same engine as this repository before the
-import; its judge result file is the stored baseline, byte for byte):
+The sound, measured against the engine from before the import (built from `e9c7c30` in a
+separate folder; its judge result file is the stored baseline, byte for byte):
 
 - Word-clarity judge (`tools/asr/speech_wer.py`, Whisper small.en): **no clear change**,
-  training 19.87 → 18.54 %, held-out 30.00 → 29.33 %. 36 of the 80 renders differ, none in
-  length, each within 0.5 dB of its earlier level. Whisper heard 12 sentences differently:
-  8 with fewer wrong words ("planks" for "blanks", "a chicken leg" for "the chicken leg",
-  "tree" for "tray", "bonds" for "buns"), 2 with more ("the salt breeze" became
-  "the saltberries", "helps" became "helped"), 2 with the same count.
-- The seven demo songs rendered by `chimera render song` (female): Daisy Bell and the live
-  phrase are byte-identical; Made of air, Twinkle twinkle, Ночной ветер, さくら さくら and 送别
-  differ at phrase joins only (7, 2, 2, 16 and 17 stretches of 50 ms where the level moves more
-  than 3 dB), same length, overall level within 0.09 dB.
-- The speed bench was not run: only planning code changed (what the voice is told to do, not
-  how a sample is computed), and with the laptop in power-saver and a load average near 20 it
-  reads nothing reliable.
-- The prepared songs and scenes are recordings: none was re-rendered.
+  training 18.54 → 18.54 %, held-out 29.33 → 29.33 %. All 80 renders are byte-identical and so
+  is the result file.
+- The seven demo songs rendered by `chimera render song` (female) are byte-identical.
+- The speed bench was not run: the change is in how lyric text is split into syllables, not in
+  how a sample is computed.
 
-Validation: 417 native tests passed (three ignored, the same three as before; ten are new with
-this import); 875 Bun tests across 204 files with `--timeout 60000` (one new with this import,
-one arrived with the BTS scene); typecheck; content verification (1802 public files).
+Validation: 418 native tests passed (three ignored, the same three as before; one is new with
+this import); 875 Bun tests across 204 files with `--timeout 60000`; typecheck; content
+verification (1802 public files).
 
 Browser checks ran in the system Chromium with software rendering against a local server, on
-the single-mouth player (`?solo=1`), with the laptop in **power-saver** mode and other work
-running (load average 18 to 28). Yesterday's build was served beside this one for comparison:
+the single-mouth player (`?solo=1`), with the laptop in **performance** mode (load average 3
+when they began, 17 to 19 while they ran, other work on the desktop):
 
-- `tools/e2e.ts`, desktop and phone sizes: six errors, all of the kinds recorded for
-  power-saver on 2026-11-20 and 2026-11-21, and yesterday's build run right after gave the
-  same six (the fall back to 32 kHz at both sizes, engine load 155 to 222 % when it happened;
-  the missing can't-keep-up notice in the slow-device step; the two video-recorder steps; "the
-  tune still sounding after stop" once, at the desktop size on this build and at the phone
-  size on yesterday's). Speak said its line and fell silent, Sing sang, the four animal voices
-  sounded and stopped, at both sizes. Upstream's tongue-grab check was again skipped.
-- `tools/layout-lint.ts`, 270 views at 9 sizes: 116 errors and 2 warnings.
-  - `shift`, 102 errors: 94 are the half-pixel differences of the test browser's text metrics
-    (95 and 96 on earlier days). 8 are larger, in "Play (running)" at six sizes: one readout
-    24 or 42 px lower (7.5 px at 1920 x 1080) after its dial was turned. That is the "this
-    device can't keep up" notice appearing under the main button while the check is under way.
-    At 1280 x 720 this build showed it in 1 of 2 repeats and yesterday's build in 2 of 3, the
-    same 640 → 682 px.
-  - `page-scroll` at 1728 x 808, 13 errors: the thirteen figures recorded on 2026-11-26 for a
-    busy machine (Sing 402 px at rest, 426 / 443 / 426 / 438 px running; Play 21 px six times;
-    Speak 13 and 14 px), the notice line again.
-  - `overlap`, 1 error: the known Speak one at 375 x 812 (two "k" labels in the gestural
-    score). The caliper label over the sung word "OF" did not show this time.
+- `tools/e2e.ts`, desktop and phone sizes: no errors. The voice ran at 48 kHz at both sizes
+  (engine load 67 and 72 %), Speak said its line and fell silent, Sing sang and stopped, the
+  four animal voices sounded and stopped, the video-recorder and slow-device steps passed.
+  Upstream's tongue-grab check was again skipped.
+- `tools/layout-lint.ts`, 270 views at 9 sizes: 104 errors and 2 warnings, the same figures as
+  the quiet-machine run recorded on 2026-11-27.
+  - `shift`, 95 errors: all half a pixel, the test browser's text metrics (95 on upstream's own
+    tree on 2026-11-24).
+  - `page-scroll` at 1728 x 808, 5 errors: Sing with the song player, 402 / 402 / 419 / 402 px
+    and 414 px with a tune playing.
+  - `overlap`, 4 errors: the known Speak one at 375 x 812 (two "k" labels in the gestural
+    score), and the caliper label over the sung word "OF" at 768 x 1024, 1280 x 720 and
+    1920 x 1080 (upstream's, comes and goes with timing; recorded since 2026-11-22).
   - The warnings: the two known duet-title ones. No `order` errors, no text under 11 px.
 - The band page, a song (`?song=megalovania`), two scene pages (`hello`, `wizard-of-oz`) and
-  the single-mouth player were opened on this build at 1440 x 900 and 375 x 812: no console or
-  request errors, and the same page heights as yesterday (2275 / 4314, 2185 / 4883,
-  1730 / 1623, 1834 / 1747, 1227 / 2513 px).
+  the single-mouth player were opened on this build and on the previous one at 1440 x 900 and
+  375 x 812: no console or request errors on either, and the same page heights as before
+  (2275 / 4314, 2185 / 4883, 1730 / 1623, 1834 / 1747, 1227 / 2513 px).
 
-Not tested: anything by ear (nobody listened to the new consonants in Speak or to a song's
-phrase joins; the judge and the level figures above are all there is); the Speak change in a
-browser beyond the e2e's own Speak step and the Bun test that drives `speakText` with the real
-engine; the browser checks on a quiet machine at 48 kHz; the speed bench; the MusicXML
-converter beyond its own tests; a real phone or tablet; the plugin beyond compiling it and its
-own tests; playback on the band, song and scene pages; Safari.
+Not tested: anything by ear; a hold before a comma typed into Sing in a browser (the new
+reading was checked through the rebuilt engine outside the browser, and by upstream's test);
+`chimera render notes` on such a line; the speed bench; a real phone or tablet; the plugin
+beyond compiling it and its own tests; playback on the band, song and scene pages; Safari.
 
 ## Next update
 
