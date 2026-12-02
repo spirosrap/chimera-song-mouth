@@ -153,6 +153,9 @@ fn short_ramp_is_finnish_opt_in_and_ipa_oe_duration_is_unchanged() {
     assert!(fi_sing_asp.ramp_out < 0.025, "expected Finnish sung short aspiration ramp_out, got {}", fi_sing_asp.ramp_out);
 
     // 2. Stressed plain IPA `ˈœ` stays at Klatt's fallback duration (~92.8 ms), not 210 ms.
+    //    This edition speaks vowels at clear-speech length (`durations.rs`, stressed x 1.4):
+    //    upstream's 92.8 ms is 129.92 ms here (both measured 2026-12-02), and a table entry of
+    //    210 ms would be 294 ms.
     let ipa_plan = plan_phrases(
         &[chimera::phonetics::planner::PhraseInput {
             segments: vec![Segment { ipa: "œ".into(), stress: Some(1), word_end: Some(true), ..Default::default() }],
@@ -163,7 +166,7 @@ fn short_ramp_is_finnish_opt_in_and_ipa_oe_duration_is_unchanged() {
     );
     let oe = &ipa_plan.segments[0];
     let dur = oe.t1 - oe.t0;
-    assert!((dur - 0.0928).abs() < 0.002, "IPA ˈœ duration changed: {dur:.4}s");
+    assert!((dur - 0.12992).abs() < 0.002, "IPA ˈœ duration changed: {dur:.4}s");
 
     // 3. Phrase-final short unstressed vowels: heavy `kettu` stays crisp (~45 ms) while light `CVCV` `talo` stays fuller (~65 ms).
     let final_dur = |text: &str| {
@@ -247,10 +250,17 @@ fn weight_sensitive_secondary_stress_and_duration() {
         pause: Some(p.pause),
     }).collect();
     let plan = plan_phrases(&inputs, &PlanOptions { body: BodyMix::from("female"), t0: 0.0, ..Default::default() });
+    // This edition speaks vowels at clear-speech length (`durations.rs`: unstressed x 1.7, stressed
+    // x 1.4), so upstream's 115 ms limit is scaled the same way. Measured 2026-12-02: the unstressed
+    // ɑ̠ of `na` is 101.82212 ms upstream and 173.097604 ms here (limit 195.5 ms); the
+    // secondary-stressed ɑ̠ of `nam` is 85.00228 ms upstream and 119.003192 ms here (limit 161 ms).
+    // At length 1.00 instead of 0.55 that second vowel would be 216.4 ms here, so the limit still
+    // catches what the test is for.
     for seg in &plan.segments {
         if seg.ipa == "ɑ̠" {
             let dur = seg.t1 - seg.t0;
-            assert!(dur < 0.115, "short ɑ̠ in omenanamme stretched to {dur:.3}s: {:?}", plan.segments);
+            let limit = 0.115 * if seg.stress.unwrap_or(0) == 0 { 1.7 } else { 1.4 };
+            assert!(dur < limit, "short ɑ̠ in omenanamme stretched to {dur:.3}s: {:?}", plan.segments);
         }
     }
 }
@@ -279,7 +289,11 @@ fn compound_numbers_stress_each_component() {
     }).collect();
     let plan = plan_phrases(&inputs, &PlanOptions { body: BodyMix::from("female"), t0: 0.0, ..Default::default() });
     let ae = plan.segments.iter().find(|s| s.ipa == "æ̞").expect("-tä vowel");
-    assert!(ae.t1 - ae.t0 < 0.115, "short -tä in 32 stretched to {:.3}s", ae.t1 - ae.t0);
+    // This edition speaks vowels at clear-speech length (`durations.rs`, unstressed x 1.7), so
+    // upstream's 115 ms limit is 195.5 ms here. Measured 2026-12-02: this unstressed æ̞ is
+    // 89.38024 ms upstream and 151.946408 ms here; upstream's stretched ~156 ms would be ~265 ms.
+    assert_eq!(ae.stress, Some(0));
+    assert!(ae.t1 - ae.t0 < 0.115 * 1.7, "short -tä in 32 stretched to {:.3}s", ae.t1 - ae.t0);
 }
 
 #[test]
