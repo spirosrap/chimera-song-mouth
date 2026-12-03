@@ -47,6 +47,10 @@ const {planPart}=await import('../src/band/planning.ts');
 test('every syllable rebuilds as actual mouth gestures within the existing renderer capacity',()=>{
  const p=score.parts[0],g=planPart(p),syllables=lyricsToSyllables(p.melody!.lyrics);
  expect(g.length).toBeGreaterThan(9000);expect(g.length).toBeLessThan(16000);expect(g.every(x=>Number.isFinite(x.t0)&&Number.isFinite(x.t1)&&x.t1>=x.t0&&x.t1<score.duration)).toBe(true);
- expect(p.melody!.notes.map(x=>x.lyricIndex)).toEqual(syllables.map((_,i)=>i));
+ // 1008 notes over 1007 syllables. Until the 2026-12-03 base-repo import "Failure's" was read by letter rules as three syllables
+ // (Fai-lu-re's); the engine now reads it from its stem as two (Fai-lure's), so the word's third note holds "-lure's".
+ const held=p.melody!.notes.filter(x=>x.hold);expect(syllables).toHaveLength(1007);expect(held).toEqual([p.melody!.notes[848]]);expect(held[0].lyricIndex).toBe(847);
+ expect(syllables[846].text+syllables[847].text).toBe("Failure's");
+ expect(p.melody!.notes.filter(x=>!x.hold).map(x=>x.lyricIndex)).toEqual(syllables.map((_,i)=>i));
  expect(g.some(x=>x.targets.lipAp!==undefined&&x.targets.lipAp<0)).toBe(true);expect(g.some(x=>x.targets.abduction!==undefined&&x.targets.abduction>0)).toBe(true);
 });

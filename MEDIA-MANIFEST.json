@@ -533,8 +533,8 @@
     },
     {
       "path": "public/band/lose-yourself/arrangement.json",
-      "bytes": 433593,
-      "sha256": "f512bf6a84f56cc0239c1988d86a65a0a18bf9e10f1c06b204dc0e3f5b71a11c"
+      "bytes": 433604,
+      "sha256": "ff49417a768422fc9318afafc0932f6e2e2e9292ce9837c64a9546024f54e932"
     },
     {
       "path": "public/band/lose-yourself/background-prompt.txt",
