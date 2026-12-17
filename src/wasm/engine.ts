@@ -15,6 +15,12 @@ import type {
 
 export type * from "./types.ts";
 
+/**
+ * A named Spanish dialect preset. The three presets (neutro, rioplatense, castellano) and their
+ * switches live in the Rust engine; only the name travels through wasm.
+ */
+export type DialectPreset = "neutro" | "rioplatense" | "castellano";
+
 interface Catalog {
   neutral: HumanArtic;
   bodies: { male: HumanBody; female: HumanBody; child: HumanBody };
@@ -102,16 +108,16 @@ export class EnglishG2P {
     this.isLoaded = true;
   }
 
-  /** Text → phrases of segments. */
-  toPhrases(text: string): Phrase[] {
-    if(hasGreek(text))return greekPhrases(text,word=>call("g2pWord",{word,reduce:true}));
-    return call("g2pPhrases", { text });
+  /** Text → phrases of segments. `dialect` is a Spanish preset name (neutro, rioplatense, castellano). */
+  toPhrases(text: string, lang: Lang = "en", dialect?: DialectPreset): Phrase[] {
+    if(hasGreek(text))return greekPhrases(text,word=>call("g2pWord",{word,reduce:true,lang,dialect}));
+    return call("g2pPhrases", { text, lang, dialect });
   }
 
   /** One word → segments with lexical stress. `reduce`: weak forms of function words (speech). */
-  word(w: string, reduce = true): Segment[] {
+  word(w: string, reduce = true, lang: Lang = "en", dialect?: DialectPreset): Segment[] {
     if(hasGreek(w))return greekWord(w);
-    return call("g2pWord", { word: w, reduce });
+    return call("g2pWord", { word: w, reduce, lang, dialect });
   }
 }
 
@@ -158,12 +164,12 @@ export class MandarinLexicon {
 
 /**
  * Lyrics → sung syllables through the built-in front ends: pinyin, the Latin-script language
- * (`lang`: English through the page's dictionary, see EnglishG2P, or Turkish), Korean, Russian,
+ * (`lang`: English through the page's dictionary, see EnglishG2P, Turkish or Spanish), Korean, Russian,
  * and Mandarin once its lexicon is loaded. Greek script goes to this edition's own reader first.
  */
-export function lyricsToSyllables(text: string, lang: Lang = "en"): Syllable[] {
-  if(hasGreek(text))return greekSyllables(text,word=>call("lyricsToSyllables",{text:word,lang}));
-  return call("lyricsToSyllables", { text, lang });
+export function lyricsToSyllables(text: string, lang: Lang = "en", dialect?: DialectPreset): Syllable[] {
+  if(hasGreek(text))return greekSyllables(text,word=>call("lyricsToSyllables",{text:word,lang,dialect}));
+  return call("lyricsToSyllables", { text, lang, dialect });
 }
 
 /**
@@ -188,6 +194,8 @@ export interface PlanOptions {
   body: BodyMix;
   /** voice-clock start time (s) */
   t0: number;
+  /** language front end, for shared-IPA duration differences */
+  lang?: Lang;
   /** speaking-rate multiplier (>1 = faster) */
   rate?: number;
   /** baseline pitch (Hz) */
