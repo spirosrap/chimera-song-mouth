@@ -57,7 +57,9 @@ fn unaspirated_json_stop_repays_outside_the_spanish_path() {
         assert_eq!(vowel(&pair(Some(false), None), lang), vowel(&main_pair, lang), "{lang:?}");
     }
     // Spanish: the front end's unaspirated stop withholds the repay; explicit IPA ˭ keeps it
-    assert!((vowel(&main_pair, Lang::En) - vowel(&pair(Some(false), None), Lang::Es) - 0.02).abs() < 1e-9);
+    // (this edition speaks vowels at clear-speech length, stressed x 1.4 after the repay is added
+    // (`durations.rs`), so upstream's 20 ms is 28 ms here; measured 2026-12-18)
+    assert!((vowel(&main_pair, Lang::En) - vowel(&pair(Some(false), None), Lang::Es) - 0.028).abs() < 1e-9);
     assert_eq!(vowel(&pair(Some(false), Some(0.0)), Lang::Es), vowel(&main_pair, Lang::En));
 }
 

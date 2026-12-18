@@ -343,7 +343,9 @@ fn spanish_stops_are_not_aspirated() {
     // the +20 ms after any voiceless stop; the Spanish path withholds it after its unaspirated one
     let aspirated_pair = vec![Segment::new("p"), Segment { stress: Some(1), ..Segment::new("a") }];
     let end = |segs: &[Segment], lang: Lang| plan_utterance(segs, &PlanOptions { body: "male".into(), t0: 0.05, lang, ..Default::default() }).end;
-    assert!((end(&aspirated_pair, Lang::En) - end(&spanish[..2], Lang::Es) - 0.02).abs() < 1e-9);
+    // (this edition speaks vowels at clear-speech length, stressed x 1.4 after the repay is added
+    // (`durations.rs`), so upstream's 20 ms is 28 ms here; measured 2026-12-18)
+    assert!((end(&aspirated_pair, Lang::En) - end(&spanish[..2], Lang::Es) - 0.028).abs() < 1e-9);
 }
 
 #[test]

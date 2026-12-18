@@ -32,7 +32,12 @@ fn frames(x: &[f32]) -> Vec<(f64, f64)> {
 
 /// A VCV's frames, with where its affricate's span falls, in frames.
 fn say(ipa: &str, affricate: &str, body: HumanBody, name: &str, f0: f64) -> (Vec<(f64, f64)>, f64, f64) {
-    let plan = plan_utterance(&tokenize_ipa(ipa), &PlanOptions { body: name.into(), t0: 0.05, f0: Some(f0), ..Default::default() });
+    say_from(0.05, ipa, affricate, body, name, f0)
+}
+
+/// The same, with the utterance starting at `start` (s).
+fn say_from(start: f64, ipa: &str, affricate: &str, body: HumanBody, name: &str, f0: f64) -> (Vec<(f64, f64)>, f64, f64) {
+    let plan = plan_utterance(&tokenize_ipa(ipa), &PlanOptions { body: name.into(), t0: start, f0: Some(f0), ..Default::default() });
     let span = plan.segments.iter().find(|s| s.ipa == affricate).unwrap();
     let (t0, t1) = (span.t0, span.t1);
     let mut v = HumanVoice::new(FS, body, 2);
@@ -86,14 +91,23 @@ fn a_voiceless_affricates_frication_runs_into_the_vowel_with_no_h_after_it() {
 #[test]
 fn initial_and_contextual_postalveolar_affricates_keep_their_closures() {
     let at = |t: f64| (t * FS / FRAME as f64) as usize;
+    // This edition speaks vowels at clear-speech length (`durations.rs`), so the vowel before the
+    // affricate moves its span 46 to 55 ms later, to another place in the 10 ms frames, and the
+    // figures below depend on that place by a frame. Measured 2026-12-18 with the span moved 1 ms at
+    // a time over a whole frame: on upstream's own engine the male /ˈatʃa/ reads a closure of 0 or
+    // 10 ms at four of the ten places (one frame of the closing's edge passes for frication) and
+    // /ˈantʃo/ a frication of 40 ms at two (male) and four (female); on both engines the frication
+    // itself starts 60 to 70 ms into the span at every place. So each word starts where its span
+    // falls at the place upstream's does (4.6, 5.7 and 4.4 ms into a frame), and upstream's limits
+    // stand as they are: closures 60 to 70 ms, frication 50 to 60 ms, gaps 0 to 10 ms here.
     for (body, name, f0) in VOICES {
-        for (context, ipa) in [
-            ("word-initial", "tʃˈiko"),
-            ("after-e", "lˈetʃe"),
-            ("after-a", "ˈatʃa"),
-            ("after-n", "ˈantʃo"),
+        for (context, ipa, start) in [
+            ("word-initial", "tʃˈiko", 0.05),
+            ("after-e", "lˈetʃe", 0.0542),
+            ("after-a", "ˈatʃa", 0.0557),
+            ("after-n", "ˈantʃo", 0.0546),
         ] {
-            let (fr, t0, t1) = say(ipa, "tʃ", body, name, f0);
+            let (fr, t0, t1) = say_from(start, ipa, "tʃ", body, name, f0);
             let vowel = fr[at(t1 + 0.1)..at(t1 + 0.14)].iter().map(|f| f.0).fold(f64::MIN, f64::max);
             let first = (at(t0)..at(t1 + 0.1))
                 .find(|&i| fr[i].1 < -10.0 && fr[i].0 > vowel - 30.0)
