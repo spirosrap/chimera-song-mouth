@@ -8,96 +8,50 @@ not merge unrelated histories or replace this tree with an upstream checkout.
 
 ## Latest synchronization
 
-Checked on 2026-12-21, through `56866e80f8f6cf66b80aadcace96309f6d2f9792` (two first-parent
-commits after `8f034ed`: the merges of upstream PR #239 and PR #258). Both are imported with
-`git cherry-pick -x -m 1`. Nothing was left out. One file conflicted, `src/worklet/processor.ts`
-(below); nothing else was adapted.
+Checked on 2026-12-21 (second import that day, in a session with the owner), through
+`b2e681c3b48f18f7c9ed67e2bd08e8f8539f8160`: one first-parent commit after `56866e8`, the merge of
+upstream PR #226 (sixteen commits by an outside contributor), imported with
+`git cherry-pick -x -m 1`. Nothing was left out.
 
-**Pushed, but not published, like the imports of 2026-12-18 and 2026-12-19.** The live site is still
-not a build of this repository: it is `85bf472` plus one change to `src/ui/components/BandPage.tsx`
-(the band page opens from the score alone and fetches the recordings when Play or Download is
-pressed), built and published on 2026-12-13 from a checkout on the owner's Mac mini
-(`~/Projects/chimera-song-mouth`), where the change and its check, `tools/band-loading.mjs`, are
-uncommitted. Checked early in this run: the live entry page and the mini's uncommitted diff were
-the same bytes as on 2026-12-18. The laptop rebooted partway through the run, and the resumed run
-was told not to touch the live site or the Mac, so neither was checked again after that. Before the
-next publish, commit that change or decide to drop it.
+The commit before the pick also settles the live site: the band-page change published on
+2026-12-13 from the Mac mini's checkout (the band page opens from the score; recordings load on
+Play or Download) is now committed with its check `tools/band-loading.mjs`, on the owner's word.
 
-What came in:
+What came in: **Speak says Mandarin.** Han characters and lines of toned pinyin are read as
+Mandarin with the tones drawn as pitch; other Latin words in the same line keep the chosen
+language (`phonetics/speak.rs`, `mandarin.rs`, `planner.rs`). Mandarin's own vowel durations,
+spoken y-/w- glides, [h] for h, a later fold opening for Mandarin f (sung too), a new CLI
+`chimera render mandarin`. English, Turkish, Finnish and Spanish readers were refactored to share
+the splitter.
 
-- **Long Speak and Sing plans are no longer cut at 4,000 gestures** (PR #239). Upstream's worklet
-  wrote at most 4,000 gesture records a schedule message and dropped the rest without counting it, so
-  long text went silent partway (80 sentences of IPA stopped after about 148 s of 233 s). Now the
-  message schedules the first 4,000 and the worklet schedules the rest a piece (at most 4,000) a
-  render quantum, each on the first piece's offset (`schedulePiece` in `src/wasm/wire.ts`). A stop, a
-  replacing plan, a body change or a stopped beat drops what is still to come, and a Vibrato change
-  reaches it. In Rust, `Engine::schedule` takes at most 4,000 gestures a call and no more than the
-  score has room for (`GestureScore::room`, 16,384), and counts the rest as dropped; two new wasm
-  exports, `engine_score_room` and `engine_refuse`. The record layout is unchanged. Upstream's own
-  tests: `crates/chimera/tests/engine.rs`, a unit test in `engine.rs`, `tests/live-control.test.ts`,
-  `tests/wasm-engine.test.ts`.
-- **The /f/ click test judges /f/ only, with a spike measure beside the ratio** (PR #258,
-  `crates/chimera/tests/consonant_artifacts.rs`, and an entry in `docs/hill-climb/log.md`, added
-  after this edition's own entries). No engine change. The test passes here with this edition's
-  clear-speech vowel lengths, with no change.
+Conflict: `crates/chimera/src/phonetics/durations.rs` only. Upstream made the English-speech flag
+per segment; the edition's clear-speech vowel scale and its floor-after-scale order are kept, with
+`english_speech[i]`. Every other touched file is byte-identical to upstream's, apart from the
+edition's existing lines in `src/wasm/engine.ts`.
 
-**The conflict: this edition already had its own fix for the same cut.** Since the export
-(`b4814b3`), `processor.ts` scheduled a whole plan inside the message, looping over it 4,000
-records at a time on one clock ("a whole imported song can need more"). Upstream's scheduling
-replaces that loop. The edition's `rendering` message (the song player pauses the live solver
-while prepared audio plays) is kept, so the file differs from upstream's only by those lines.
-Checked with the edition's `tests/song-worklet.test.ts`, which sends 4,000 padding gestures plus a
-sung note through the real processor and wasm. It passes, and it fails (peak 0 where the note
-should sound) when the pieces after the first are not fed, so it covers the resolution. For the
-website, the only difference is when the rest of a long plan reaches the score: over the next
-render quanta instead of all at once in the message handler. The score's limit of 16,384 gestures
-is the same as before. The band page's offline renderer (`src/band/render.ts`) calls
-`engine_schedule` 4,000 gestures at a time on an empty score, so the new limits do not change what
-it renders. Past the score's room the old engine dropped those gestures too.
+Adapted (commit after the pick): Speak now reads text through `speakPhrases`, which has no Greek;
+Greek typed into Speak would have been dropped ("Hello Αθήνα" said only "hello"). `speakPhrases`
+in `src/wasm/engine.ts` now sends Greek to the edition's reader first, as `toPhrases` does;
+`tests/greek.test.ts` checks it.
 
-**Sound unchanged.** `bun run wasm` grew the engine by 153 bytes (1,345,369 → 1,345,522; sha256 in
-`PROVENANCE.json`), and a clean recompile gives the same bytes. Engine source changed, so the
-word-clarity judge ran: **no clear change**, 18.54 % training and 29.33 % held-out, the same as
-before. All 80 judge renders and the seven demo songs (`chimera render song`) are byte-identical to
-the pre-import engine's. The judge and render comparison ran before the reboot; their scratch files
-were lost with `/tmp`, and they were not run again, because the engine bytes are unchanged.
+For the owner: Mandarin speech is spoken with this edition's longer clear-speech vowels (1.4x
+stressed, 1.7x unstressed), which upstream did not tune it for (its 87 % figure is on its own
+lengths). Nobody has listened to it.
 
-Validation, rerun after the reboot: 500 native tests passed (three new, all upstream's; three
-ignored, the same three as before); 901 Bun tests across 208 files with `--timeout 60000` (900
-before), in three parallel groups; typecheck; content verification (1802 public files).
+Results: 522 native tests passed (3 ignored, as before); 909 Bun tests, of which three
+`tests/rig.test.ts` cases hit their own 15 s limit while the judge ran beside them in power-saver
+and passed when the file was rerun alone (31 of 31); typecheck; content check (1802 files). All 763
+stored lyrics and 17,648 stored speech texts read identically with the old and new engine, so no
+score changed. Word-clarity judge NO CLEAR CHANGE, 18.54 % / 29.33 %, all 80 renders
+byte-identical (the old engine reproduced the stored baseline). Six of the seven demo songs
+byte-identical; 送别 (Mandarin) same length and level, 15 of about 1,080 50 ms windows move more
+than 3 dB (the sung f/h changes). English, Turkish, Finnish and Spanish CLI renders byte-identical.
+wasm 1,399,608 bytes, 54,086 more.
 
-Browser checks ran in the system Chromium (159) with software rendering against a local server,
-with the laptop in **power-saver** mode (the slow case):
-
-- `tools/e2e.ts` on the single-mouth player (`?solo=1`), desktop and phone sizes: two errors, the
-  known 32 kHz fallback at both sizes. The three others in the last record (the two video-recorder
-  steps and the can't-keep-up warning on the simulated slow device) passed this time; they come and
-  go. Upstream's tongue-grab check was skipped again. The run that started before the reboot was cut
-  off; this is the repeat.
-- `tools/layout-lint.ts`, nine sizes: 127 errors in 270 views, against 123 and 126 in the last
-  two records, all of kinds already on record: 107 half-pixel `shift` errors (105 and 107 on record),
-  the 13 `page-scroll` figures on record at 1728x808, and 7 larger `shift` errors, a readout 7 to 7.5
-  or 42 px lower, which is the can't-keep-up notice appearing mid-check. Sizes ran two at a time;
-  1024x768 lost its browser that way and completed when run again alone.
-
-Not tested: a Speak or Sing plan over 4,000 gestures (about 2.5 minutes of speech) in a real browser;
-upstream checked it by hand, and here only the Bun tests that drive the real processor cover it. Also
-not tested: the speed bench (scheduling is not on the render path), any plugin host, a real phone or
-tablet, Safari.
-
-Still open from the synchronization of 2026-12-19 (`8f034ed`): `tools/plugin-e2e.ts` does not pass on
-this edition and did not before (the plugin opens `/`, the band page; at `/?solo=1` it stops at the
-first key press). It matters only if someone builds the plugin from this repository.
-
-Still open from the synchronization of 2026-12-18 (`ee2eb02`; its full record is
-`git show 8a26a78:UPSTREAM.md`): **Spanish is spoken with this edition's clear-speech vowel lengths,
-which upstream did not tune it for**, as Finnish is (a test sentence takes 4.36 s here against 3.31 s
-upstream, and stressed and unstressed vowels come out equally long); nobody has listened to it.
-
-Still open from the synchronization of 2026-12-03 (`bd269c5`, English possessives read from
-their stem): 20 possessives in Lose Yourself and 15 scenes are still sung the old way in
-their recordings, and a re-render is the owner's to ask for. The list is in this file as of
-commit `715ecb2` (`git show 715ecb2:UPSTREAM.md`).
+Browser, local preview, power-saver: `tools/band-loading.mjs` passed (no recordings fetched on
+opening, failed transfer, retry, mixer output, replay). The end-to-end check was started but its
+result is not recorded here. Not run: the layout lint, Mandarin and Greek typed into Speak in a
+browser, the speed bench, a real phone, Safari.
 
 ## Next update
 
