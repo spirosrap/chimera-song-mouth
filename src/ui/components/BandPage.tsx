@@ -4,7 +4,7 @@ import {QuartetHarmonics} from "./QuartetHarmonics.tsx";
 import {FolkSinger} from "./FolkSinger.tsx";
 import {SnapHand} from "./SnapHand.tsx";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { BAND_SONGS, findBandSong, loadBandArrangement } from "../../band/library.ts";
+import { BAND_SONGS, DEFAULT_BAND, findBandSong, loadBandArrangement } from "../../band/library.ts";
 import { midiBand } from "../../band/midi.ts";
 import {loadBandAssets} from "../../band/assets.ts";
 import { BandMixer, mixWave } from "../../band/mixer.ts";
@@ -18,7 +18,7 @@ import { useRetainedModel } from "../useModel.ts";
 import { VoiceModel } from "../analysis.ts";
 import { mouthWords } from "../mouthWords.ts";
 import { V } from "../colors.ts";
-import { lyricsToSyllables } from "../../wasm/engine.ts";
+import { lyricsToSyllables, NEUTRAL } from "../../wasm/engine.ts";
 import { g2p } from "../speech.ts";
 import {featuredVoice,songCaption} from "../../band/presentation.ts";
 import {HomeLink} from "./HomeLink.tsx";
@@ -33,6 +33,9 @@ export function BandPage(){
   const [songId,setSongId]=useState(INITIAL_SONG.id);
   const [mixer,setMixer]=useState<BandMixer|null>(null);
   const [loaded,setLoaded]=useState<LoadedBand|null>(null);
+  const [preview,setPreview]=useState<BandPart[]|null>(null);
+  const [startAt,setStartAt]=useState(0);
+  const request=useRef<AbortController|null>(null);
   const [busy,setBusy]=useState("Loading the vocal band…");
   const [progress,setProgress]=useState(0);
   const [error,setError]=useState("");
@@ -45,7 +48,7 @@ export function BandPage(){
   const backing=useRef<{part:BandPart;buffer:AudioBuffer}[]>([]);
   const job=useRef(0),worker=useRef<Worker|null>(null),file=useRef<HTMLInputElement>(null);
 
-  useEffect(()=>{const m=new BandMixer();setMixer(m);return()=>{job.current++;worker.current?.terminate();m.dispose();};},[]);
+  useEffect(()=>{const m=new BandMixer();setMixer(m);return()=>{job.current++;request.current?.abort();worker.current?.terminate();m.dispose();};},[]);
   useEffect(()=>{
     if(!mixer)return;
     void loadSong(mixer,INITIAL_SONG.id);
@@ -54,26 +57,61 @@ export function BandPage(){
   },[mixer]);
 
   function install(m:BandMixer,parts:BandPart[],buffers:AudioBuffer[],tracks:(TeleTrack|null)[]){
+    setPreview(null);
     backing.current=parts.flatMap((part,i)=>!isVoicePart(part)?[{part,buffer:buffers[i]}]:[]);
     m.load(parts,buffers);setLoaded({parts,buffers,tracks});setMuted(parts.map(()=>false));setSolo(parts.map(()=>false));setStale(false);setBusy("");setProgress(0);setTime(0);setPlaying(false);setVersion(v=>v+1);
   }
-  async function loadSong(m:BandMixer,id:string){
+  async function loadSong(m:BandMixer,id:string,action?:"play"|"download"){
     const song=BAND_SONGS.find(s=>s.id===id);
     if(!song)return;
-    const token=++job.current;worker.current?.terminate();m.pause();m.seek(0);setTime(0);setPlaying(false);setError("");setBusy("Loading the vocal band…");setLoaded(null);setStale(false);
+    cancel();
+    const token=++job.current;
+    const controller=new AbortController();
+    request.current=controller;
+    const read=(url:string)=>fetch(url,{signal:controller.signal});
+    m.pause();m.seek(0);setTime(0);setPlaying(false);setError("");setBusy("Loading the vocal band…");setLoaded(null);setStale(false);
     backing.current=[];
-    setSongId(id);setArrangement(song.arrangement);setSelected(song.arrangement.parts.filter(p=>isVoicePart(p)).map(p=>p.id));
-    const address=new URL(window.location.href);address.searchParams.set("song",id);window.history.replaceState(null,"",address);
     try{
-      const arrangement=await loadBandArrangement(song);
+      let parts=preview;
+      if(!action||!parts){
+        setPreview(null);setStartAt(0);setSongId(id);setArrangement(song.arrangement);
+        const address=new URL(window.location.href);address.searchParams.set("song",id);window.history.replaceState(null,"",address);
+        const score=await loadBandArrangement(song,read);
+        if(token!==job.current)return;
+        parts=score.parts;
+        setArrangement(score);setSelected(parts.filter(isVoicePart).map(p=>p.id));
+        // The opening band needs only the score to show resting heads and mixer controls.
+        if(song===DEFAULT_BAND&&parts.every(isVoicePart)){
+          setPreview(parts);setMuted(parts.map(()=>false));setSolo(parts.map(()=>false));setBusy("");
+          return;
+        }
+      }
+      setBusy("Loading song audio…");
+      const count=parts.length;
+      let done=0;
+      const decode=async(data:ArrayBuffer)=>{
+        const buffer=await m.ctx.decodeAudioData(data);
+        if(token===job.current)setProgress(++done/count);
+        return buffer;
+      };
+      const [result]=await Promise.all([loadBandAssets(id,parts,decode,read),g2p.load().catch(()=>{})]);
       if(token!==job.current)return;
-      setArrangement(arrangement);setSelected(arrangement.parts.filter(p=>isVoicePart(p)).map(p=>p.id));setBusy("Loading song audio…");
-      const result=await loadBandAssets(song.id,arrangement.parts,data=>m.ctx.decodeAudioData(data));
-      await g2p.load().catch(()=>{});
-      if(token===job.current)install(m,arrangement.parts,result.map(r=>r.buffer),result.map(r=>r.track));
-    }catch(e){if(token===job.current){setBusy("");setError(message(e));}}
+      const buffers=result.map(r=>r.buffer);
+      install(m,parts,buffers,result.map(r=>r.track));
+      if(action){
+        parts.forEach((_,i)=>m.setVoice(i,{mute:muted[i],solo:solo[i]}));
+        setMuted(muted);setSolo(solo);m.seek(startAt);
+        if(action==="play"){m.play();setPlaying(m.isPlaying);}
+        else download(parts,buffers);
+      }
+    }catch(e){
+      controller.abort();
+      if(token===job.current){setBusy("");setError(message(e));}
+    }finally{
+      if(request.current===controller)request.current=null;
+    }
   }
-  function cancel(){job.current++;worker.current?.terminate();worker.current=null;setBusy("");setProgress(0);}
+  function cancel(){job.current++;request.current?.abort();worker.current?.terminate();worker.current=null;setBusy("");setProgress(0);}
   async function importMidi(f:File){
     if(!mixer)return;
     cancel();mixer.pause();setError("");
@@ -82,7 +120,7 @@ export function BandPage(){
       if(f.size>10*1024*1024)throw new Error("Choose a MIDI file smaller than 10 MB.");
       const next=midiBand(await f.arrayBuffer(),f.name.replace(/\.midi?$/i,""));
       if(token!==job.current)return;
-      backing.current=[];setSongId("");setArrangement(next);setSelected(next.parts.slice(0,MAX_BAND_VOICES).map(p=>p.id));setLoaded(null);setStale(true);
+      backing.current=[];setPreview(null);setSongId("");setArrangement(next);setSelected(next.parts.slice(0,MAX_BAND_VOICES).map(p=>p.id));setLoaded(null);setStale(true);
     }catch(e){if(token===job.current)setError(message(e));}
     finally{if(token===job.current)setBusy("");}
   }
@@ -96,7 +134,7 @@ export function BandPage(){
     if(arrangement.parts.some(p=>!isVoicePart(p))&&!recorded.length){setError("Reload the song to restore the music and rhythm before rendering.");return;}
     if(!parts.length){setError("Select at least one voice.");return;}
     if(parts.length>MAX_BAND_VOICES){setError(`Select up to ${MAX_BAND_VOICES} voices at a time.`);return;}
-    cancel();mixer.pause();setLoaded(null);setError("");setBusy("Preparing the voices…");
+    cancel();mixer.pause();setPreview(null);setLoaded(null);setError("");setBusy("Preparing the voices…");
     const token=++job.current;
     const w=new Worker(new URL("../../band/render.worker.ts",import.meta.url),{type:"module"});worker.current=w;
     const rendered:RenderedPart[]=[];
@@ -120,20 +158,33 @@ export function BandPage(){
     w.postMessage({...arrangement,parts});
   }
   function changeMix(index:number,patch:{volume?:number;mute?:boolean;solo?:boolean}){
-    mixer?.setVoice(index,patch);
+    if(preview){
+      if(patch.volume!==undefined)setPreview(preview.map((p,i)=>i===index?{...p,volume:patch.volume!}:p));
+    }else mixer?.setVoice(index,patch);
     if(patch.volume!==undefined)backing.current=backing.current.map(b=>b.part.id===loaded?.parts[index]?.id?{...b,part:{...b.part,volume:patch.volume!}}:b);
     if(patch.mute!==undefined)setMuted(a=>a.map((v,i)=>i===index?patch.mute!:v));
     if(patch.solo!==undefined)setSolo(a=>a.map((v,i)=>i===index?patch.solo!:v));
     if(patch.volume!==undefined)setLoaded(l=>l?{...l,parts:l.parts.map((p,i)=>i===index?{...p,volume:patch.volume!}:p)}:l);
   }
-  function download(){
-    if(!loaded)return;
-    const bytes=mixWave(loaded.parts,loaded.buffers.map(b=>Array.from({length:Math.min(2,b.numberOfChannels)},(_,i)=>b.getChannelData(i))),loaded.buffers[0].sampleRate,muted,solo);
+  function download(parts:BandPart[],buffers:AudioBuffer[]){
+    const bytes=mixWave(parts,buffers.map(b=>Array.from({length:Math.min(2,b.numberOfChannels)},(_,i)=>b.getChannelData(i))),buffers[0].sampleRate,muted,solo);
     const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"audio/wav"}));
     const a=document.createElement("a");a.href=url;a.download=`${arrangement.title.replace(/[^a-z0-9-]/gi,"-")}-${arrangement.parts.some(p=>p.kind==="backing")?"performance":"acappella"}.wav`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
   }
   const currentSection=arrangement.sections.filter(s=>s.time+.35<=time).at(-1)?.name??"Intro";
-  const canPlay=!!loaded&&!busy&&!stale;
+  const channels=loaded?.parts??preview;
+  const canPlay=!!channels&&!busy&&!stale;
+  const position=preview?startAt:loaded?time:0;
+  function togglePlay(){
+    if(!mixer)return;
+    if(preview){
+      // Unlock audio inside the user gesture, before awaiting the downloads.
+      void mixer.ctx.resume().catch(()=>{});
+      void loadSong(mixer,songId,"play");
+      return;
+    }
+    playing?mixer.pause():mixer.play();setPlaying(mixer.isPlaying);
+  }
   const displayedDuration=loaded?(mixer?.duration??arrangement.duration):arrangement.duration;
   const ensemble=arrangement.presentation==="ensemble"||(loaded?.parts.filter(p=>isVoicePart(p)).length??0)>8;
   const soloRoll=arrangement.presentation==="solo-roll";
@@ -144,12 +195,12 @@ export function BandPage(){
   const hasHand=!!loaded?.parts.some(p=>p.kind==="hand");
   const quartet=arrangement.presentation==="quartet",featured=featuredVoice(arrangement,time);
   const transport=(<div className="band-transport" aria-label="Vocal band playback">
-        <button className="primary large" disabled={!canPlay} onClick={()=>{if(!mixer)return;playing?mixer.pause():mixer.play();setPlaying(mixer.isPlaying);}}>{playing?"Ⅱ Pause":backed?"▶ Play song":"▶ Play the whole band"}</button>
-        <button className="chip" disabled={!loaded||!!busy} onClick={()=>{mixer?.pause();mixer?.seek(0);setTime(0);setPlaying(false);}}>Restart</button>
-        <input type="range" aria-label="Position in the vocal song" min={0} max={displayedDuration} step={.05} value={loaded?time:0} disabled={!canPlay} onChange={e=>{const t=Number(e.target.value);mixer?.seek(t);setTime(t);}}/>
-        <span className="band-clock">{formatTime(loaded?time:0)} / {formatTime(displayedDuration)}</span>
+        <button className="primary large" disabled={!canPlay} onClick={togglePlay}>{playing?"Ⅱ Pause":backed?"▶ Play song":"▶ Play the whole band"}</button>
+        <button className="chip" disabled={!channels||!!busy} onClick={()=>{mixer?.pause();mixer?.seek(0);setStartAt(0);setTime(0);setPlaying(false);}}>Restart</button>
+        <input type="range" aria-label="Position in the vocal song" min={0} max={displayedDuration} step={.05} value={position} disabled={!canPlay} onChange={e=>{const t=Number(e.target.value);if(preview)setStartAt(t);else{mixer?.seek(t);setTime(t);}}}/>
+        <span className="band-clock">{formatTime(position)} / {formatTime(displayedDuration)}</span>
         {!!arrangement.sections.length&&<span className="band-section" role="status">{currentSection}</span>}
-        <button className="chip" disabled={!canPlay} onClick={download}>Download WAV</button>
+        <button className="chip" disabled={!canPlay} onClick={()=>{if(loaded)download(loaded.parts,loaded.buffers);else if(mixer)void loadSong(mixer,songId,"download");}}>Download WAV</button>
       </div>);
   return <div className={`band-page${soloRoll?" band-performance-page":""}`}>
     <header className="band-top"><HomeLink/><a className="wordmark" href="?band=1">Chimera</a><span className="band-badge">{soloRoll?"SOLO PERFORMANCE":"THE VOCAL BAND"}</span><a className="band-solo" href="?scene=a-few-good-men">Scenes & speeches ↗</a><a className="band-solo" href="?solo=1">Single-mouth player ↗</a></header>
@@ -160,14 +211,14 @@ export function BandPage(){
       {!soloRoll&&(!lyricVideo||!loaded)&&transport}
       {busy&&<div className="band-status" role="status"><span>{busy} {progress>0&&`${Math.round(progress*100)}%`}</span><progress value={progress} max={1}/><button className="chip" onClick={cancel}>Cancel</button></div>}
       {error&&<p role="alert" className="error band-error">{error}</p>}
-      {!loaded&&!busy&&!stale&&songId&&<button className="chip" onClick={()=>mixer&&void loadSong(mixer,songId)}>Reload song</button>}
+      {!channels&&!busy&&!stale&&songId&&<button className="chip" onClick={()=>mixer&&void loadSong(mixer,songId)}>Reload song</button>}
       {stale&&!busy&&<div className="band-status"><span>Your selected parts are ready to render. This can take a few minutes for a long song.</span><button className="primary" onClick={render}>Render selected voices ({selected.length})</button></div>}
-      {loaded&&mixer&&<div className={`band-heads${quartet?" band-quartet":""}${backed?" band-backed-solo":""}${backedEnsemble?" band-backed-ensemble":""}${hasHand?" band-with-hand":""}${ensemble?" band-ensemble":""}${soloRoll?" band-solo-roll":""}${folkSinger?" band-folk-singer":""}${lyricVideo?" band-lyric-video":""}`} style={quartet?{"--quartet-columns":loaded.parts.map(p=>`minmax(0,${p.id===featured?1.65:1}fr)`).join(" ")} as CSSProperties:undefined}>
-        {loaded.parts.map((part,i)=>part.kind==="backing"?null:<div className={`band-channel${quartet?(part.id===featured?" quartet-featured":""):(!lyricVideo&&!folkSinger&&!soloRoll&&!ensemble&&!backedEnsemble&&!hasHand&&part.id==="lead"?" band-lead":"")}`} key={`${version}:${part.id}`}>
-          <>{lyricVideo?<LyricVideo spec={arrangement.lyricVideo!} title={arrangement.title} songId={songId} track={loaded.tracks[i]!} mixer={mixer} index={i} controls={transport} showLyrics={part.delivery!=="whistle"&&part.melody?.lyrics===part.performance?.lyrics}/>:part.kind==="hand"?<SnapHand part={part} mixer={mixer} index={i}/>:folkSinger&&part.id==="lead"?<FolkSinger theme={songId==="pame-sti-honolulu"?"honolulu":"folk"} title={songId==="pame-sti-honolulu"?"Πάμε στη Χονολουλού":"Συννεφούλα"} part={part} caption={songCaption(arrangement,time)} track={loaded.tracks[i]!} mixer={mixer} index={i} bpm={arrangement.bpm}/>:<BandHead part={part} track={loaded.tracks[i]!} mixer={mixer} index={i} bpm={arrangement.bpm} showWords={!arrangement.wordless||arrangement.showSyllables===true} quartet={quartet} ensemble={ensemble}/>}</>
-          <div className="band-channel-controls"><button className={`chip${muted[i]?" on":""}`} aria-pressed={!!muted[i]} onClick={()=>changeMix(i,{mute:!muted[i]})} aria-label={`Mute ${part.name}`}>{ensemble?"Mute":`Mute ${part.name}`}</button><button className={`chip${solo[i]?" on":""}`} aria-pressed={!!solo[i]} aria-label={`Solo ${part.name}`} onClick={()=>changeMix(i,{solo:!solo[i]})}>Solo</button><label>Level <input aria-label={`${part.name} level`} type="range" min={0} max={part.effects?2:1} step={.01} value={part.volume} onChange={e=>changeMix(i,{volume:Number(e.target.value)})}/></label></div>
+      {channels&&mixer&&<div className={`band-heads${quartet?" band-quartet":""}${backed?" band-backed-solo":""}${backedEnsemble?" band-backed-ensemble":""}${hasHand?" band-with-hand":""}${ensemble?" band-ensemble":""}${soloRoll?" band-solo-roll":""}${folkSinger?" band-folk-singer":""}${lyricVideo?" band-lyric-video":""}`} style={quartet?{"--quartet-columns":channels.map(p=>`minmax(0,${p.id===featured?1.65:1}fr)`).join(" ")} as CSSProperties:undefined}>
+        {channels.map((part,i)=>part.kind==="backing"?null:<div className={`band-channel${quartet?(part.id===featured?" quartet-featured":""):(!lyricVideo&&!folkSinger&&!soloRoll&&!ensemble&&!backedEnsemble&&!hasHand&&part.id==="lead"?" band-lead":"")}`} key={`${version}:${part.id}`}>
+          <>{lyricVideo&&loaded?<LyricVideo spec={arrangement.lyricVideo!} title={arrangement.title} songId={songId} track={loaded.tracks[i]!} mixer={mixer} index={i} controls={transport} showLyrics={part.delivery!=="whistle"&&part.melody?.lyrics===part.performance?.lyrics}/>:part.kind==="hand"?<SnapHand part={part} mixer={mixer} index={i}/>:loaded&&folkSinger&&part.id==="lead"?<FolkSinger theme={songId==="pame-sti-honolulu"?"honolulu":"folk"} title={songId==="pame-sti-honolulu"?"Πάμε στη Χονολουλού":"Συννεφούλα"} part={part} caption={songCaption(arrangement,time)} track={loaded.tracks[i]!} mixer={mixer} index={i} bpm={arrangement.bpm}/>:<BandHead part={part} track={loaded?.tracks[i]} mixer={mixer} index={i} bpm={arrangement.bpm} showWords={!arrangement.wordless||arrangement.showSyllables===true} quartet={quartet} ensemble={ensemble}/>}</>
+          <div className="band-channel-controls"><button disabled={!!busy} className={`chip${muted[i]?" on":""}`} aria-pressed={!!muted[i]} onClick={()=>changeMix(i,{mute:!muted[i]})} aria-label={`Mute ${part.name}`}>{ensemble?"Mute":`Mute ${part.name}`}</button><button disabled={!!busy} className={`chip${solo[i]?" on":""}`} aria-pressed={!!solo[i]} aria-label={`Solo ${part.name}`} onClick={()=>changeMix(i,{solo:!solo[i]})}>Solo</button><label>Level <input disabled={!!busy} aria-label={`${part.name} level`} type="range" min={0} max={part.effects?2:1} step={.01} value={part.volume} onChange={e=>changeMix(i,{volume:Number(e.target.value)})}/></label></div>
         </div>)}
-        {soloRoll&&loaded.parts.map((part,i)=>isVoicePart(part)&&loaded.tracks[i]&&<PerformanceRoll key={`roll:${version}:${part.id}`} part={part} track={loaded.tracks[i]!} mixer={mixer} duration={displayedDuration}/>)}
+        {soloRoll&&loaded&&loaded.parts.map((part,i)=>isVoicePart(part)&&loaded.tracks[i]&&<PerformanceRoll key={`roll:${version}:${part.id}`} part={part} track={loaded.tracks[i]!} mixer={mixer} duration={displayedDuration}/>)}
       </div>}
       {soloRoll&&transport}
       {songId==="mr-sandman-quartet"&&loaded&&mixer&&<QuartetHarmonics parts={loaded.parts} buffers={loaded.buffers} mixer={mixer}/>}
@@ -194,13 +245,14 @@ export function BandPage(){
   </div>;
 }
 
-function BandHead({part,track,mixer,index,bpm,showWords,quartet,ensemble}:{part:BandPart;track:TeleTrack;mixer:BandMixer;index:number;bpm:number;showWords:boolean;quartet?:boolean;ensemble?:boolean}){
-  const model=useRetainedModel(track.body,track.sampleRate);
+function BandHead({part,track,mixer,index,bpm,showWords,quartet,ensemble}:{part:BandPart;track?:TeleTrack|null;mixer:BandMixer;index:number;bpm:number;showWords:boolean;quartet?:boolean;ensemble?:boolean}){
+  const model=useRetainedModel(track?.body??part.body,track?.sampleRate??BAND_RATE);
   const {feed,overlay}=useMemo(()=>{
     if(!model)return {feed:undefined,overlay:undefined};
     const syllables=part.melody?lyricsToSyllables(part.melody.lyrics||"ah"):[];
     const feed:HeadFeed={model,view:{pressure:true,particles:true,grid:false,calipers:false},maxDpr:1,sharedRenderer:ensemble,maxFps:ensemble?20:undefined,facing:quartet?(index>=2?-1:1):(index%3===2?-1:1),
       frame:()=>{
+        if(!track)return {tele:null,artic:NEUTRAL,epoch:mixer.epoch};
         const time=mixer.time(),tele=track.message(track.indexAt(time),bpm?Math.floor(time*bpm/60*4)%16:-1);
         return {tele:mixer.isPlaying&&mixer.audible(index)?tele:null,artic:VoiceModel.articFromArray(tele.t.artic),epoch:mixer.epoch};
       }};
