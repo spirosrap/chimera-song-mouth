@@ -196,6 +196,9 @@ export function finnishPhrases(text: string): Phrase[] {
  * Mandarin is read by `lang`'s reader, whole. `dialect` is a Spanish preset name (neutro, rioplatense, castellano).
  */
 export function speakPhrases(text: string, lang: Lang = "en", dialect?: DialectPreset): Phrase[] {
+  // This edition: Greek script goes to its own reader first, as in EnglishG2P.toPhrases (Speak used
+  // that until the 2026-12-21 import; the engine's splitter has no Greek and would drop the words).
+  if(hasGreek(text))return greekPhrases(text,word=>call("g2pWord",{word,reduce:true,lang,dialect}));
   return call("speakPhrases", { text, lang, dialect });
 }
 

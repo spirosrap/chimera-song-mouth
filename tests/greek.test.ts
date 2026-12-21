@@ -18,7 +18,7 @@ test("Greek spelling preserves vowel pairs, stress, diaeresis, palatals and dent
   expect(greekPhrases("Καλημέρα. Γεια!").map(p=>p.words)).toEqual([["Καλημέρα"],["Γεια"]]);
 });
 await initEngine();
-const {EnglishG2P,lyricsToSyllables}=await import("../src/wasm/engine.ts");
+const {EnglishG2P,lyricsToSyllables,speakPhrases}=await import("../src/wasm/engine.ts");
 const {planPart}=await import("../src/band/planning.ts");
 test("speech and singing automatically route Greek text to real supported airway gestures",()=>{
   expect(new EnglishG2P().word("θάλασσα")[0].ipa).toBe("θ");
@@ -26,6 +26,9 @@ test("speech and singing automatically route Greek text to real supported airway
   expect(lyricsToSyllables("ah")).toHaveLength(1);
   expect(lyricsToSyllables("γεια ah")).toHaveLength(2);
   expect(new EnglishG2P().toPhrases("γεια hello")[0].words).toEqual(["γεια","hello"]);
+  // Speak reads text through speakPhrases since the 2026-12-21 import: Greek must still reach the Greek reader there
+  for(const t of ["Καλημέρα, τι κάνεις;","Hello Αθήνα"])expect(speakPhrases(t)).toEqual(new EnglishG2P().toPhrases(t));
+  expect(speakPhrases("Hello Αθήνα").flatMap(p=>p.segments).map(s=>s.ipa).join("")).toContain("θ");
   const part={id:"lead",name:"Greek singer",role:"test",body:{female:.1,child:0},volume:1,pan:0,melody:{name:"test",source:"test",lyrics:"γεια σου",duration:1.8,notes:[{start:.1,duration:.5,midi:55,lyricIndex:0},{start:.8,duration:.5,midi:57,lyricIndex:1}]}};
   const gestures=planPart(part);expect(gestures.length).toBeGreaterThan(10);
   const r=renderPart(wasmModule,part,1.8,gestures);let energy=0;
