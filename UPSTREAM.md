@@ -48,10 +48,24 @@ byte-identical; 送别 (Mandarin) same length and level, 15 of about 1,080 50 ms
 than 3 dB (the sung f/h changes). English, Turkish, Finnish and Spanish CLI renders byte-identical.
 wasm 1,399,608 bytes, 54,086 more.
 
-Browser, local preview, power-saver: `tools/band-loading.mjs` passed (no recordings fetched on
-opening, failed transfer, retry, mixer output, replay). The end-to-end check was started but its
-result is not recorded here. Not run: the layout lint, Mandarin and Greek typed into Speak in a
-browser, the speed bench, a real phone, Safari.
+Browser checks, system Chromium against a local preview, laptop in power-saver:
+
+- `tools/band-loading.mjs` passed: the opening band fetches no recordings, a failed transfer
+  shows an error and keeps the mute, a second Play loads and sounds, a replay reuses the audio.
+- `tools/e2e.ts` on `?solo=1`, desktop and phone (tongue-grab step skipped as always): one
+  error, "the can't-keep-up warning didn't show" on the simulated slow device, a power-saver
+  timing error recorded before (2026-11-21, 2026-12-02). Speak, Sing, the tunes and the animal
+  voices sounded and stopped.
+- Typed into Speak at 1440 x 900 and 375 x 812, each sounded (peak 0.09 to 0.17 RMS) and fell
+  silent, no console or request errors: "你好。我是一个声音。" →
+  `/nˈi hˈaʊ̠ | wˈu̠ɔ ʂˈʅ jˈi kˈɤ ʂˈɤŋ jˈin/`; "Καλημέρα, τι κάνεις;" → `/kalimˈeɾa ti kˈanis/`
+  (the edition's Greek reader); "Hello Αθήνα." → `/həlˈoʊaθˈina/`. In "Hello, 你好, nǐ hǎo." the
+  toned pinyin after the comma is spelled as letters (`ˈɛn ˈeɪtʃ ˈoʊ`): upstream's splitter,
+  unchanged here, takes a phrase of pinyin as Mandarin only beside Han or alone on its line.
+
+Not run: the layout lint (no style changed; the band page is outside it), the speed bench, a
+real phone, Safari. Published on 2026-12-21 through the new server's SSH publisher (see
+DEPLOYMENT.md).
 
 ## Next update
 
