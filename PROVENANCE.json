@@ -8,12 +8,12 @@
   "preparedMovieScenes": 3,
   "publicAssetCount": 221,
   "publicAssetBytes": 341751492,
-  "precompiledWasmSha256": "95bda7361b85545c2c4b9fa466607d3ab55a299ebd6261bb9531d9edb0cdb74d",
+  "precompiledWasmSha256": "35efa561f44843d8ec795f4e968ead37abacbaf0ef1d43368f95f8ce0fca2e84",
   "mediaStorage": "ordinary Git; full public asset payload included",
   "previousSiteConfigurationIncluded": false,
   "currentSite": "https://agenticspiros.com/chimera-song-mouth/",
   "upstreamBranch": "main",
   "upstreamBaseRevision": "092b16ce12b927d473c884ca2dfae53ce1b995df",
-  "upstreamRevision": "8f034ed2de5784b20a523e48aa6bf4bfbab82e59",
-  "upstreamSyncDate": "2026-12-19"
+  "upstreamRevision": "56866e80f8f6cf66b80aadcace96309f6d2f9792",
+  "upstreamSyncDate": "2026-12-21"
 }
