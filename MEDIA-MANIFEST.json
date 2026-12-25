@@ -1363,13 +1363,13 @@
     },
     {
       "path": "public/install.sh",
-      "bytes": 7328,
-      "sha256": "79c2f20a1fb17aacaf3742590bb458ca1e779ae5a2224df20dca608f62294a7a"
+      "bytes": 7335,
+      "sha256": "48423c0d668fe9edbb83c67106794fee790af6a5d5fe206c92a668ed5d33169b"
     },
     {
       "path": "public/plugin/index.html",
-      "bytes": 7913,
-      "sha256": "bd646d9a1d1cd308b49fea276cec24d592631d50fb81d960bb10adfe63ec8ec4"
+      "bytes": 8546,
+      "sha256": "3e3f4d4f916d8a207d4a8c57001c6132a38e00767d1de510995a1bcb3588ce29"
     },
     {
       "path": "public/scenes/a-few-good-men/credits.txt",

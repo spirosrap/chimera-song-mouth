@@ -8,64 +8,49 @@ not merge unrelated histories or replace this tree with an upstream checkout.
 
 ## Latest synchronization
 
-Checked on 2026-12-21 (second import that day, in a session with the owner), through
-`b2e681c3b48f18f7c9ed67e2bd08e8f8539f8160`: one first-parent commit after `56866e8`, the merge of
-upstream PR #226 (sixteen commits by an outside contributor), imported with
-`git cherry-pick -x -m 1`. Nothing was left out.
+Checked on 2026-12-25 (unattended daily run), through
+`0a48947c9e4828b7a81ddde78854955e19a26e35`: one first-parent commit after `b2e681c`, the merge of upstream PR #149, imported with
+`git cherry-pick -x -m 1`.
 
-The commit before the pick also settles the live site: the band-page change published on
-2026-12-13 from the Mac mini's checkout (the band page opens from the score; recordings load on
-Play or Download) is now committed with its check `tools/band-loading.mjs`, on the owner's word.
+What came in: **the plugin runs on Windows** (CLAP and VST3, plugin and workspace version 0.2.4): an
+installer (`crates/chimera-plugin/windows/install.ps1`), editor fixes (page zoom after a reload,
+the window's right edge, a crash when a DAW unloads and reloads the plugin), the Windows archive in
+the release scripts with `tests/plugin-release.test.ts`, and the plugin page's Windows download and
+folders. Nothing under `crates/chimera`, `crates/chimera-wasm` or `src/` changed except the rebuilt
+engine.
 
-What came in: **Speak says Mandarin.** Han characters and lines of toned pinyin are read as
-Mandarin with the tones drawn as pitch; other Latin words in the same line keep the chosen
-language (`phonetics/speak.rs`, `mandarin.rs`, `planner.rs`). Mandarin's own vowel durations,
-spoken y-/w- glides, [h] for h, a later fold opening for Mandarin f (sung too), a new CLI
-`chimera render mandarin`. English, Turkish, Finnish and Spanish readers were refactored to share
-the splitter.
+Conflicts: `README.md` keeps the edition's text; `public/plugin/index.html` takes upstream's new
+description and keeps the edition's relative icon links; `.github/workflows/plugin.yml` left out
+(standing decision of 2026-11-21), its staged copy `crates/chimera-plugin/plugin.yml` taken. Every
+other touched file is byte-identical to upstream's. Nothing else was adapted. The content manifest
+changed only for `public/install.sh` and `public/plugin/index.html`.
 
-Conflict: `crates/chimera/src/phonetics/durations.rs` only. Upstream made the English-speech flag
-per segment; the edition's clear-speech vowel scale and its floor-after-scale order are kept, with
-`english_speech[i]`. Every other touched file is byte-identical to upstream's, apart from the
-edition's existing lines in `src/wasm/engine.ts`.
+Engine: 1,399,849 bytes, 241 more, from the version string alone: the previous source rebuilt with
+the same toolchain gives the previous binary, and with only `version = "0.2.4"` changed it gives this
+one, byte for byte. So the sound is unchanged and the word-clarity judge was not run (18.54 % /
+29.33 % stands). In the built site every script and stylesheet is the same as before once the hashes
+in file names are ignored.
 
-Adapted (commit after the pick): Speak now reads text through `speakPhrases`, which has no Greek;
-Greek typed into Speak would have been dropped ("Hello Αθήνα" said only "hello"). `speakPhrases`
-in `src/wasm/engine.ts` now sends Greek to the edition's reader first, as `toPhrases` does;
-`tests/greek.test.ts` checks it.
-
-For the owner: Mandarin speech is spoken with this edition's longer clear-speech vowels (1.4x
-stressed, 1.7x unstressed), which upstream did not tune it for (its 87 % figure is on its own
-lengths). Nobody has listened to it.
-
-Results: 522 native tests passed (3 ignored, as before); 909 Bun tests, of which three
-`tests/rig.test.ts` cases hit their own 15 s limit while the judge ran beside them in power-saver
-and passed when the file was rerun alone (31 of 31); typecheck; content check (1802 files). All 763
-stored lyrics and 17,648 stored speech texts read identically with the old and new engine, so no
-score changed. Word-clarity judge NO CLEAR CHANGE, 18.54 % / 29.33 %, all 80 renders
-byte-identical (the old engine reproduced the stored baseline). Six of the seven demo songs
-byte-identical; 送别 (Mandarin) same length and level, 15 of about 1,080 50 ms windows move more
-than 3 dB (the sung f/h changes). English, Turkish, Finnish and Spanish CLI renders byte-identical.
-wasm 1,399,608 bytes, 54,086 more.
+Results: 522 native tests passed (3 ignored, as before); 910 Bun tests, of which one
+(`tests/the-subway.test.ts`, "the visible singer stays in frame…") hit its own 15 s limit beside the
+native tests and passed when rerun alone; typecheck; content check (1802 files). The new
+`windows_reload.rs` test only runs on Windows.
 
 Browser checks, system Chromium against a local preview, laptop in power-saver:
 
-- `tools/band-loading.mjs` passed: the opening band fetches no recordings, a failed transfer
-  shows an error and keeps the mute, a second Play loads and sounds, a replay reuses the audio.
-- `tools/e2e.ts` on `?solo=1`, desktop and phone (tongue-grab step skipped as always): one
-  error, "the can't-keep-up warning didn't show" on the simulated slow device, a power-saver
-  timing error recorded before (2026-11-21, 2026-12-02). Speak, Sing, the tunes and the animal
-  voices sounded and stopped.
-- Typed into Speak at 1440 x 900 and 375 x 812, each sounded (peak 0.09 to 0.17 RMS) and fell
-  silent, no console or request errors: "你好。我是一个声音。" →
-  `/nˈi hˈaʊ̠ | wˈu̠ɔ ʂˈʅ jˈi kˈɤ ʂˈɤŋ jˈin/`; "Καλημέρα, τι κάνεις;" → `/kalimˈeɾa ti kˈanis/`
-  (the edition's Greek reader); "Hello Αθήνα." → `/həlˈoʊaθˈina/`. In "Hello, 你好, nǐ hǎo." the
-  toned pinyin after the comma is spelled as letters (`ˈɛn ˈeɪtʃ ˈoʊ`): upstream's splitter,
-  unchanged here, takes a phrase of pinyin as Mandarin only beside Han or alone on its line.
+- The plugin page at 1280 and 375 px: no sideways scroll, its links resolve under the subfolder and
+  the Windows download answers. Its two fonts are asked for at `/fonts/…`, outside the subfolder,
+  and are missing (404), so the page shows the system font. It was so before this import; left as is.
+- `tools/e2e.ts` on `?solo=1`, desktop and phone (tongue-grab step skipped as always): four errors,
+  the slow-device warning, the 32 kHz fallback, and Record video twice offering no clip in 20 s. A
+  recorder-only check gave no clip in 60 s on this build and on the previous one (2 of 2 each), so
+  it is this machine. Speak, Sing, the tunes and the animal voices sounded and stopped.
+- Layout lint, nine sizes: 127 errors, the kinds on record (half-pixel `shift`, a readout moved by
+  the slow-device notice, `page-scroll` at 1728x808). 2560x1440 stopped on a click timeout twice and
+  completed on the third run (6 errors; previous build 7).
 
-Not run: the layout lint (no style changed; the band page is outside it), the speed bench, a
-real phone, Safari. Published on 2026-12-21 through the new server's SSH publisher (see
-DEPLOYMENT.md).
+Not run: `tools/plugin-e2e.ts` (fails on this edition with or without an import), the speed bench,
+anything on Windows, recording a video, a real phone, Safari.
 
 ## Next update
 
