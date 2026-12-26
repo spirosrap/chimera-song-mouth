@@ -8,49 +8,48 @@ not merge unrelated histories or replace this tree with an upstream checkout.
 
 ## Latest synchronization
 
-Checked on 2026-12-25 (unattended daily run), through
-`0a48947c9e4828b7a81ddde78854955e19a26e35`: one first-parent commit after `b2e681c`, the merge of upstream PR #149, imported with
-`git cherry-pick -x -m 1`.
+Checked on 2026-12-26 (unattended daily run), through
+`c485e8a41a0cd94e20a3e6eae13338d3630537df`: two first-parent commits after `0a48947`, the merges of upstream PRs #265 and
+#266, imported with `git cherry-pick -x -m 1`.
 
-What came in: **the plugin runs on Windows** (CLAP and VST3, plugin and workspace version 0.2.4): an
-installer (`crates/chimera-plugin/windows/install.ps1`), editor fixes (page zoom after a reload,
-the window's right edge, a crash when a DAW unloads and reloads the plugin), the Windows archive in
-the release scripts with `tests/plugin-release.test.ts`, and the plugin page's Windows download and
-folders. Nothing under `crates/chimera`, `crates/chimera-wasm` or `src/` changed except the rebuilt
-engine.
+What came in, both speed only:
 
-Conflicts: `README.md` keeps the edition's text; `public/plugin/index.html` takes upstream's new
-description and keeps the edition's relative icon links; `.github/workflows/plugin.yml` left out
-(standing decision of 2026-11-21), its staged copy `crates/chimera-plugin/plugin.yml` taken. Every
-other touched file is byte-identical to upstream's. Nothing else was adapted. The content manifest
-changed only for `public/install.sh` and `public/plugin/index.html`.
+- **The airway keeps what unchanged geometry gives the solver between steps** (`airway/network.rs`,
+  `hold_geometry`): parts of the tube that stand still in a block are no longer worked out again on
+  every step. `area`, `amin` and `dx` are now read through methods. New test `held_geometry.rs`.
+- **One very long Turkish word is planned in linear time** (`phonetics/turkish.rs`), with tests in
+  `long_word.rs`.
 
-Engine: 1,399,849 bytes, 241 more, from the version string alone: the previous source rebuilt with
-the same toolchain gives the previous binary, and with only `version = "0.2.4"` changed it gives this
-one, byte for byte. So the sound is unchanged and the word-clarity judge was not run (18.54 % /
-29.33 % stands). In the built site every script and stylesheet is the same as before once the hashes
-in file names are ignored.
+No conflicts, and nothing was adapted: all six files are byte-identical to upstream's. No golden
+fixture and no public file changed. In the built site only the engine differs from the previous
+publish once the hashes in file names are ignored.
 
-Results: 522 native tests passed (3 ignored, as before); 910 Bun tests, of which one
-(`tests/the-subway.test.ts`, "the visible singer stays in frame…") hit its own 15 s limit beside the
-native tests and passed when rerun alone; typecheck; content check (1802 files). The new
-`windows_reload.rs` test only runs on Windows.
+Engine: 1,402,159 bytes, 2,310 more. The sound is unchanged, shown against the engine before the import:
+
+- Byte-identical renders: the 80 judge sentences, seven demo songs, English, Turkish, Finnish,
+  Spanish and Mandarin speech, and the four animals.
+- 104,179 readings identical: 20,000 made-up Turkish words, spoken and sung, and every stored
+  `lyrics` or `text` string in the 468 public JSON files (up to 20 MB each).
+- Word-clarity judge: NO CLEAR CHANGE, 18.54 % training and 29.33 % held-out, as before.
+- Speed bench, four alternating runs each in power-saver, median share of one core: 37.7 to 31.7 % at double
+  rate, 15.9 to 14.5 % at single rate.
+
+Results: 528 native tests passed (3 ignored, as before); 910 Bun tests passed; typecheck; content
+check (1802 files).
 
 Browser checks, system Chromium against a local preview, laptop in power-saver:
 
-- The plugin page at 1280 and 375 px: no sideways scroll, its links resolve under the subfolder and
-  the Windows download answers. Its two fonts are asked for at `/fonts/…`, outside the subfolder,
-  and are missing (404), so the page shows the system font. It was so before this import; left as is.
-- `tools/e2e.ts` on `?solo=1`, desktop and phone (tongue-grab step skipped as always): four errors,
-  the slow-device warning, the 32 kHz fallback, and Record video twice offering no clip in 20 s. A
-  recorder-only check gave no clip in 60 s on this build and on the previous one (2 of 2 each), so
-  it is this machine. Speak, Sing, the tunes and the animal voices sounded and stopped.
-- Layout lint, nine sizes: 127 errors, the kinds on record (half-pixel `shift`, a readout moved by
-  the slow-device notice, `page-scroll` at 1728x808). 2560x1440 stopped on a click timeout twice and
-  completed on the third run (6 errors; previous build 7).
+- `tools/e2e.ts` on `?solo=1`, desktop and phone (tongue-grab step skipped as always): six errors.
+  Five are on record for this machine: the slow-device warning, the 32 kHz fallback on both sizes, and Record
+  video offering no clip, twice. The sixth, "the song wasn't sounding when Record video was
+  pressed", reads the level once, 2.5 s in, and got 0.0046 against its limit of 0.005. Read about
+  every half second in four songs on each build, the song sounds on both and both dip to 0.005
+  between words. Speak, Sing, the tunes and the animal voices sounded and stopped.
+- Layout lint, nine sizes: 122 errors (127 last time), the kinds on record: 106 half-pixel `shift`,
+  4 readouts moved further, 12 `page-scroll` at 1728x808.
 
-Not run: `tools/plugin-e2e.ts` (fails on this edition with or without an import), the speed bench,
-anything on Windows, recording a video, a real phone, Safari.
+Not run: `tools/plugin-e2e.ts` (fails on this edition with or without an import), recording a video,
+a real phone, Safari.
 
 ## Next update
 
