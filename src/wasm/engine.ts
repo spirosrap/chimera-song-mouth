@@ -114,6 +114,11 @@ export class EnglishG2P {
     return call("g2pPhrases", { text, lang, dialect });
   }
 
+  /** The pronunciation and the score must share the same connected-speech boundaries. */
+  readCalifornia(text: string, options: PlanOptions): [Phrase[], Plan] {
+    return call("californiaSpeech", { text, options });
+  }
+
   /** One word → segments with lexical stress. `reduce`: weak forms of function words (speech). */
   word(w: string, reduce = true, lang: Lang = "en", dialect?: DialectPreset): Segment[] {
     if(hasGreek(w))return greekWord(w);
