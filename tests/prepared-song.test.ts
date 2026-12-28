@@ -60,6 +60,20 @@ test('prepared audio uses an AudioBufferSource, freezes the solver, and follows 
  expect(node!.port.messages.at(-1)).toEqual({type:'rendering',enabled:true});
 });
 
+// A voice preset (upstream #185) can shorten the tract. The offline render has to use that length, and
+// the views, which follow a voice only while its body is the one on screen, have to be told it.
+test('a voice preset\'s tract length reaches the offline render and the picture of it',async()=>{
+ const body={female:1,child:0,length:.818},plain={female:1,child:0};
+ const render=(b:typeof plain)=>renderPart(wasmModule,{...part,body:b},plan.end+.5,plan.gestures,undefined,settings);
+ const short=render(body),full=render(plain),t=new TeleTrack(short.tele),f=new TeleTrack(full.tele);
+ expect(t.nPh+t.nOr).toBeLessThan(f.nPh+f.nOr);
+ expect(short.samples.some(x=>Math.abs(x)>.01)).toBe(true);expect(short.samples).not.toEqual(full.samples);
+ browserWindow();const ctx=new Context();global.AudioContext=class{constructor(){return ctx;}};global.AudioWorkletNode=Node;
+ const engine=new AudioEngine();await engine.start();engine.beginPreparedSong();
+ await engine.playPreparedSong(short.samples,short.tele,plan,body);
+ expect(engine.latest?.body).toEqual(body);engine.stopPreparedSong();
+});
+
 test('a cancelled preparation cannot start an old buffer after a new song begins',async()=>{
  browserWindow();const ctx=new Context();global.AudioContext=class{constructor(){return ctx;}};global.AudioWorkletNode=Node;
  const engine=new AudioEngine();await engine.start();engine.beginPreparedSong();

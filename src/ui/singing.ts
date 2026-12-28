@@ -521,7 +521,7 @@ export async function playMelody(song: Melody, body: BodyMix, ready: () => Promi
       worker.postMessage(request);
     });
     if(!result||token!==demoToken)return;
-    id=await engine.playPreparedSong(result.samples,result.tele,plan);
+    id=await engine.playPreparedSong(result.samples,result.tele,plan,body);
     if(token!==demoToken)return;
   }catch(e){if(token!==demoToken)return;engine.stopSpeech();throw e;}
   finally{if(token===demoToken)useSing.setState({renderProgress:null});}

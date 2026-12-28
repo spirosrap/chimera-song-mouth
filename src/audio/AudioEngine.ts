@@ -351,13 +351,16 @@ export class AudioEngine {
     this.send({type:"rendering",enabled:false});
   }
 
-  async playPreparedSong(samples:Float32Array,tele:ArrayBuffer,plan:{segments:import("../wasm/types.ts").PlannedSegment[];end:number}):Promise<number>{
+  async playPreparedSong(samples:Float32Array,tele:ArrayBuffer,plan:{segments:import("../wasm/types.ts").PlannedSegment[];end:number},body?:BodyMix):Promise<number>{
     if(!this.ctx||!this.master)throw new Error("Start audio before playing the voice.");
     const generation=this.preparedGeneration;
     await this.ctx.resume();
     if(!this.preparingSong||generation!==this.preparedGeneration)throw new Error("Song preparation was cancelled.");
     const id=++this.speakId;
-    this.buffered=new BufferedVoice(this.ctx,this.master,samples,tele,m=>{
+    this.buffered=new BufferedVoice(this.ctx,this.master,samples,tele,recorded=>{
+      // The recording's header has no tract length, so a voice preset's body comes from the caller:
+      // the views follow a voice only while its body is the one on screen.
+      const m=body?{...recorded,body}:recorded;
       this.latest=m;this.latestAt=performance.now();this.latestCreature=null;this.load=0;
       for(const l of this.listeners)l(m);
     });
