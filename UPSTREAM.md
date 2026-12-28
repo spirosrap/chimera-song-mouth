@@ -8,48 +8,57 @@ not merge unrelated histories or replace this tree with an upstream checkout.
 
 ## Latest synchronization
 
-Checked on 2026-12-27 (unattended daily run), through
-`0d05d17ee0920e7fe4401c909c800cca3d81af5a`: four first-parent commits after `c485e8a`, the merges of upstream PRs #264,
-#196, #271 and #269, imported with `git cherry-pick -x -m 1`.
+Checked on 2026-12-28 (unattended daily run), through
+`4d240556b64a1de71221f9c7b78bd87920c95d66`: four first-parent commits after `0d05d17`, the merges of upstream PRs #272,
+#261, #274 and #275, imported with `git cherry-pick -x -m 1`.
 
 What came in:
 
-- **Sperm whale in the Bestiary** (#264, `creatures/spermwhale.rs`): seven Dominica codas, a creak and usual clicks, drawn
-  with a "Click path" screen in place of the airway. The gallery is one column per creature (rows of two on a phone).
-- **Domestic cat in the Bestiary** (#271, `creatures/cat.rs`): meow, kitten mew, purr, trill, hiss, growl, snarl. A creature can
-  ask for a lowest internal rate (`min_rate`); only the cat does.
-- **The Tune menu groups the demo songs by language** (#196): moods first, then the songs under a heading. A song in a
-  Latin-script language sets EN/TR/ES/FI; one in another script (送别, さくら さくら, Ночной ветер) now leaves the choice alone,
-  where it used to switch it to EN.
-- **The `chimera` command line has its dictionaries built in** (#269), with `chimera licenses` for their notices. Not on the site.
+- **Voice presets** (#274): a Voice menu under Male/Female/Child in the single-mouth app: Default voice, Male 1, Female 1,
+  Female 2, Child 1, each a body, a tone and a vibrato set together. The engine's body has a third number, the length of the tract.
+- **California English in Speak** (#275, `phonetics/california/`, `docs/california.md`): a CHIMERA / California choice beside the
+  text when the language is EN. CHIMERA, the voice of before, stays the default. The gestural score's labels no longer
+  collide. The gesture record grew (layout version 3), and the page now refuses a stale engine.
+- **Safari 15** (#261): the build also targets `safari15`, so three.js loads there.
+- **Speed** (#272): very long consonant runs and Russian voicing in linear time.
 
-Conflicts: `README.md` (all four; the edition's text kept) and one import line in `src/ui/singing.ts` (the edition's
-song-player imports kept, `isLatin` added). Nothing else was adapted. Apart from the README, upstream's change to every
-file arrived whole. No golden fixture and no public file changed.
+Conflicts: `README.md` (twice; the edition's text kept), `AGENTS.md` (both sides' rules kept), `vite.config.ts` (upstream's
+target, the edition's `sourcemap: false` and movie option), and the imports of `src/ui/singing.ts` (both kept).
 
-Engine: 1,431,796 bytes, 29,637 more. Voices, songs and the four earlier animals sound the same as before the import:
+Adapted:
 
-- Byte-identical renders: the 80 judge sentences, seven demo songs, English, Turkish, Finnish,
-  Spanish and Mandarin speech, and the songbird, seal, alligator and elephant.
+- **California keeps upstream's own timing.** With this edition's clear-speech vowels (1.4x and 1.7x) 9 of upstream's 169
+  California tests failed, some audibly ("You got it?" at 2x lost its tap; the pitch of "We should go." leapt to 1.20 of its start,
+  limit 1.12). The reading now plans without that scale (`clear` in `speech_durations`), and all 169 pass unchanged.
+  12 California renders are byte-identical to upstream's own engine. Every other reading keeps the clear-speech lengths.
+- **The song player uses a preset's tract length**, in the offline render and for the picture (`src/band/render.ts`,
+  `AudioEngine.playPreparedSong`; test in `tests/prepared-song.test.ts`).
+- The California listening link is `?solo=1&voice=california` here (without `solo` this edition opens on the band page).
+
+Engine: 1,698,532 bytes, 266,736 more. The default voice, songs and animals sound the same as before the import:
+
+- Byte-identical renders: the 80 judge sentences, seven demo songs, English, Turkish, Finnish, Spanish and Mandarin
+  speech, and the six animals. 10,995 stored texts are read the same by the old and the new engine.
 - Word-clarity judge: NO CLEAR CHANGE, 18.54 % training and 29.33 % held-out, as before.
+- The same judge on California, for information: 17.88 % and 18.67 %. With the clear-speech vowels left on it would be 13.58 %
+  and 14.00 %, clearer to Whisper but with the nine faults above. Which to prefer is the owner's to decide.
+- Speed bench, male at 2x, power-saver, four alternating runs: 31.7-32.8 % of a core before, 33.3-34.6 % after.
 
-Results: 539 native tests passed (3 ignored, as before); 911 Bun tests passed (`rig.test.ts` hit its own 15 s limit
-beside the other suites and passed alone, 31 of 31); typecheck; content check (1802 files).
+Results: 731 native tests passed (3 ignored, as before); 919 Bun tests passed; typecheck; content check (1802 files).
+No golden fixture and no public file changed.
 
 Browser checks, system Chromium against a local preview, laptop in power-saver:
 
-- `tools/e2e.ts` on `?solo=1`, desktop and phone (tongue-grab step skipped as always): five errors, all among
-  the last import's six: the 32 kHz fallback on both sizes, Record video offering no clip (twice), and the one-sample level
-  reading taken before a clip (0.0040 against 0.005). Speak, Sing, the tunes and the animals sounded and stopped.
-- A scratch check on desktop: all seven cat calls, all nine whale calls and a held key on each gave sound, and the
-  held keys went silent on release. The Tune menu shows the headings; Daisy Bell, 送别 and さくら さくら sang their words
-  (Ночной ветер was not reached before the check's time ran out).
-- Layout lint, nine sizes: 132 errors in 35 views a size (122 in 30 views last time; the cat and the whale add five), the kinds on
-  record: 109 half-pixel `shift`, 11 readouts moved further (7.5 to 42 px, the size of the slow-device notice line; two
-  are the cat's Pitch at 1280x720, where playing its calls was checked not to move the controls), 12 `page-scroll` at 1728x808.
+- `tools/e2e.ts` on `?solo=1`, desktop and phone (tongue-grab step skipped as always): five errors, all known kinds: the
+  32 kHz fallback on both sizes, Record video offering no clip (twice), the slow-device warning not showing. Its new
+  California step passed.
+- A scratch check: the five voices and California sounded in Speak, each with its own body, and the song player sang
+  Ode to Joy on Female 2 with the picture following.
+- Layout lint, nine sizes: 135 errors in 35 views a size (132 last time), the kinds on record: 110 half-pixel `shift`, 13
+  readouts moved further (7 to 42 px, the slow-device notice line), 12 `page-scroll` at 1728x808.
 
-Not run: `tools/plugin-e2e.ts` (fails on this edition with or without an import), the speed bench (no human-voice code
-changed), recording a video, a real phone, Safari. Nobody has listened to the cat or the whale.
+Not run: `tools/plugin-e2e.ts` (fails on this edition with or without an import), recording a video, a real phone, any
+Safari (so the Safari 15 fix is checked only by its bundle test). Nobody has listened to the new voices or to California.
 
 ## Next update
 
