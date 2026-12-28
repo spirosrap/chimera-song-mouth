@@ -173,11 +173,12 @@ pub fn klatt_durations(segs: &[Segment], info: impl Fn(&Segment) -> SegInfo) -> 
 
 /// Durations (s), selecting language-specific entries such as shared-IPA `oi`.
 pub fn klatt_durations_lang(segs: &[Segment], info: impl Fn(&Segment) -> SegInfo, lang: Lang) -> Vec<f64> {
-    speech_durations(segs, info, &vec![false; segs.len()], lang)
+    speech_durations(segs, info, &vec![false; segs.len()], lang, true)
 }
 
-/// `english_speech`: per segment, whether it gets English speech's own rules.
-pub(super) fn speech_durations(segs: &[Segment], info: impl Fn(&Segment) -> SegInfo, english_speech: &[bool], lang: Lang) -> Vec<f64> {
+/// `english_speech`: per segment, whether it gets English speech's own rules. `clear`: vowels at this
+/// edition's clear-speech length; false only for a reading with a clock of its own (California).
+pub(super) fn speech_durations(segs: &[Segment], info: impl Fn(&Segment) -> SegInfo, english_speech: &[bool], lang: Lang, clear: bool) -> Vec<f64> {
     let n = segs.len();
     let inf: Vec<SegInfo> = segs.iter().map(info).collect();
     // words: index ranges split after wordEnd
@@ -273,7 +274,9 @@ pub(super) fn speech_durations(segs: &[Segment], info: impl Fn(&Segment) -> SegI
                 }
                 // Clear speech: a talker who needs to be understood lengthens vowels, the reduced
                 // ones most (Picheny, Durlach & Braida 1986), and leaves consonants about as they are.
-                d *= if stress == 0 { CLEAR_UNSTRESSED } else { CLEAR_STRESSED };
+                if clear {
+                    d *= if stress == 0 { CLEAR_UNSTRESSED } else { CLEAR_STRESSED };
+                }
                 // Leave a short English nucleus room to voice between the preceding release
                 // and the early closure of the next stop. (This edition: the floor is on the
                 // clear-speech length, the time the vowel really has; flooring before the scale

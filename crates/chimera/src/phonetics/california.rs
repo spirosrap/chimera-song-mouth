@@ -174,7 +174,11 @@ pub fn read(g: &EnglishG2P, text: &str, options: &PlanOptions) -> (Vec<Phrase>, 
         // hold the gestures belonging to each phone, including empty spans.
         let mut starts = Vec::with_capacity(phrase.segments.len() + 1);
         let phones = &phrase.segments;
-        let mut part = plan_utterance_indexed(phones, &opts, Some(&mut starts), |durations| {
+        // This edition: the planner's clear-speech vowel lengths (1.4x, 1.7x) stay out of this reading.
+        // Its rhythm, taps, closures and pitch are timed against the unscaled clock: with the longer
+        // vowels 9 of the 169 California tests fail ("You got it?" at 2x loses its tap, the pitch of
+        // "We should go." leaps to 1.20 of its start where 1.12 is the limit), and without them none.
+        let mut part = plan_utterance_indexed(phones, &opts, Some(&mut starts), false, |durations| {
             rhythm::connected_durations(phones, durations, opts.rate.unwrap_or(1.), opts.body);
         });
         vowels::shape(&mut part, phones, &opts, starts[0]);

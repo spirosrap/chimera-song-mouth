@@ -443,7 +443,7 @@ fn english_stop_aspirates(input: &[Segment], i: usize, body: BodyMix) -> bool {
 }
 
 pub fn plan_utterance(input: &[Segment], o: &PlanOptions) -> Plan {
-    plan_utterance_indexed(input, o, None, |_| {})
+    plan_utterance_indexed(input, o, None, true, |_| {})
 }
 
 /// An optional index into the consonant gestures of each expanded segment,
@@ -451,11 +451,12 @@ pub fn plan_utterance(input: &[Segment], o: &PlanOptions) -> Plan {
 /// neither start nor release time identifies the owner in a fast cluster.
 ///
 /// A front end can protect short intervals after the duration rules,
-/// while there is still one duration per input phone.
+/// while there is still one duration per input phone. `clear` as in `speech_durations`.
 pub(super) fn plan_utterance_indexed(
     input: &[Segment],
     o: &PlanOptions,
     starts: Option<&mut Vec<usize>>,
+    clear: bool,
     adjust: impl FnOnce(&mut [f64]),
 ) -> Plan {
     let body = o.body;
@@ -470,7 +471,7 @@ pub(super) fn plan_utterance_indexed(
         }
         let d = phoneme(&s.ipa, body);
         SegInfo { vowel: false, manner: d.map(|d| d.manner), voiced: Some(d.is_some_and(|d| d.voicing == Voicing::Voiced)), dur: d.map(|d| d.dur), aspirated: s.aspirated, vot: s.vot }
-    }, &english_speech, o.lang);
+    }, &english_speech, o.lang, clear);
     adjust(&mut durs);
     let timed = input.iter().zip(&durs).enumerate().map(|(i, (s, d))| {
         // Resolve English's contextual default before expanding diphthongs. Timed singing
