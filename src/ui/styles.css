@@ -3192,8 +3192,6 @@ input[type="range"]::-moz-range-thumb {
 .song-part select { flex: 1; min-width: 100px; }
 .mode-sing .s-song .screen-body { min-height: 0; }
 .mode-sing .s-roll .screen-body { min-height: 165px; }
-.mode-sing .s-lyrics .screen-body { min-height: 105px; max-height: 210px; }
-.mode-sing .s-lyrics textarea { height: 42px; font-family: "Archivo",system-ui,sans-serif; }
 @media (min-width: 1101px) {
   .wall-sing { align-items: start; }
   .wall-sing .left { position: sticky; top: 12px; height: calc(100vh - 90px); min-height: 540px; }
