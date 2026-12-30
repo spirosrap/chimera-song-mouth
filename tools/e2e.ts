@@ -920,8 +920,12 @@ async function grabTongueFirst(page: Page, tag: string) {
     page.on("pageerror", (e) => errors.push(`[${tag}] pageerror: ${e.message}`));
     const fetched = (name: string) => page.waitForEvent("requestfinished", { predicate: (r) => r.url().includes(name), timeout: 15000 }).then(() => true, () => false);
     const late = Promise.all([fetched("/processor-"), fetched("/AnatomyView3D-")]);
-    await page.goto(`http://127.0.0.1:${site.port}/`, { waitUntil: "load" });
+    // this edition's app is at ?solo=1, under whatever folder `url` names
+    const { pathname, search } = new URL(url);
+    await page.goto(`http://127.0.0.1:${site.port}${pathname}${search}`, { waitUntil: "load" });
     await page.getByRole("radio", { name: "Play" }).click();
+    // this edition opens in 3D: these steps start from the flat view, and turn 3D on themselves
+    await page.getByRole("checkbox", { name: "3D" }).uncheck({ timeout: 5000 });
     return { page, late };
   };
   const appears = (l: Locator) => l.first().waitFor({ timeout: 8000 }).then(() => true, () => false);
@@ -940,7 +944,7 @@ async function grabTongueFirst(page: Page, tag: string) {
     // the deploy comes once the late files are in: both still work
     const { page, late } = await open("deploy");
     if ((await late).includes(false)) errors.push("[deploy] the late files weren't fetched after the page opened");
-    gone = (path) => path.startsWith("/assets/");
+    gone = (path) => path.includes("/assets/");
     const sound = await breathe(page);
     if (!sound) errors.push("[deploy] no sound on a page open across a deploy");
     await threeD(page);
