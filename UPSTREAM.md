@@ -8,49 +8,47 @@ not merge unrelated histories or replace this tree with an upstream checkout.
 
 ## Latest synchronization
 
-Checked on 2026-12-29 (unattended daily run), through
-`f58c5e21f575fd2fb2a9b4f66b1ee6e981229ba3`: five first-parent commits after `4d24055`, the merges of upstream PRs #278,
-#279, #280, #281 and #282, imported with `git cherry-pick -x -m 1`. All page and rig work: nothing under `crates/` or
-`public/` changed, and the engine rebuilt from source is the recorded one, byte for byte.
+Checked on 2026-12-30 (unattended daily run), through
+`f277ac47d98cca339132dc56a615e78a8b7dd9c8`: three first-parent commits after `f58c5e2`, the merges of upstream PRs #283,
+#284 and #285, imported with `git cherry-pick -x -m 1`. No conflicts.
 
 What came in:
 
-- **One text box above the button in Speak and Sing** (#282, `WordsField.tsx`): it grows with the words (five lines, seven on
-  a phone), then scrolls, has a button to clear it, and nothing under it moves. The syllables keep two rows that follow the
-  marked one, with a From the start button beside them; Tab passes them in one press. The languages, and Speak's IPA chip,
-  sit beside the main button.
-- **Voice menu** (#279): every voice is always listed, beside Male / Female / Child, and California is now an entry of it
-  (Speak only) rather than a separate choice. It is an accent on the voice chosen. The view options have shorter names.
-- **Phone layout** (#280, #281): the top bar and the head's header take two rows each; the engine load is not shown there.
-- **Muscle chart for the body rig** (#278, `src/rig/muscles.ts`, `docs/rig.md`): the dev page `rig.html` only, not on the site.
+- **/l/ before closed lips, for every voice** (#283, `anatomy/human.rs`, `voice/human_voice.rs`): the air beside the tongue
+  in an L stops when the lips close ("help", "apple"). Only California English had this before. The same change makes the
+  engine move the mouth at least every 2 ms at device rates below 32 kHz; at 32 kHz and up that part changes nothing.
+- **A page left open across a deploy** (#285, `ViewBoundary.tsx`, `App.tsx`, `AudioEngine.ts`): the single-mouth app fetches
+  its 3D view and keeps a copy of the audio worklet 1.5 s after it opens, and a view that cannot load says so on its own
+  screen instead of blanking the page. This site keeps old hashed files on the server, so it was less exposed than upstream's.
+- **A test limit** (#284): the 16 s beat test may take 30 s.
 
-Conflicts: `README.md` (the edition's text kept); `SingPanel.tsx` and `styles.css` (upstream's text box in the Sing panel; the
-edition's song player keeps its own screen right after it, on a phone too, and the pitch roll its 240fr row).
+Adapted: `tools/e2e.ts` only. Its new deploy steps open the app at `?solo=1` under the folder given, and start from the flat
+view, because this edition opens in 3D and upstream does not. The band and scene pages are not wrapped in `ViewBoundary`.
 
-Adapted:
+Sound, old engine against new: 64 of the 80 judge renders are byte-identical. The other 16 keep their length, with the level
+within 0.002 dB; six have one 50 ms window that moves more than 3 dB (up to 24 dB, at the lip closure). Of the demo songs
+only Daisy Bell and Made of Air change (at most 2 dB in a window). The Turkish, Finnish, Spanish and Mandarin renders and the
+animals are identical. Prepared recordings were not re-rendered and keep the old /l/.
+Word-clarity judge: no clear change, training 18.54 → 18.54 %, held-out 29.33 → 29.67 % (one word).
+`geometry.json` came with #283 and applied as it was, since this edition's copy equalled upstream's; nothing was blessed here.
+The engine is 1,698,358 bytes (174 fewer).
 
-- The edition's two `.s-lyrics` rules went with the Lyrics screen they styled. Sing's words are now in the app's vector font,
-  as in Speak, not in Archivo.
-- The song player's caption points at "the lyrics box above".
-- `tools/e2e.ts` declared `lyricsBox` twice after the pick; the edition's second declaration is gone.
-
-Results: 731 native tests passed (3 ignored, as before); 925 Bun tests passed; typecheck; content check (1802 files).
-No golden fixture changed. The word-clarity judge was not run, since the engine is the same: 18.54 % training and
-29.33 % held-out stand.
+Results: 732 native tests passed (3 ignored, as before); 925 Bun tests passed (one, in `country-roads-phrasing.test.ts`, hit
+its own 15 s limit beside the native build and passed alone); typecheck; content check (1802 files).
 
 Browser checks, system Chromium against a local preview, laptop in power-saver:
 
-- `tools/e2e.ts` on `?solo=1`, desktop and phone (tongue-grab step skipped as always): four errors, all known kinds: the
-  32 kHz fallback on both sizes and Record video offering no clip (twice). Its new text-box and syllable steps passed.
-- A scratch check at 1440x980 and 390x844: the song player's three melodies fill the new box, typed Greek is split into
-  syllables and sung on Female 2 with the marks following, and the `?solo=1&voice=california` link opens as before.
-  The band page and a scene page open without errors.
-- Layout lint, nine sizes: 137 errors in 35 views a size (135 last time), the kinds on record: 108 half-pixel `shift`, 17
-  readouts moved further (7 to 42 px, the slow-device notice line), 12 `page-scroll` at 1728x808 (Sing 381 to 423 px over,
-  about 21 px less than before).
+- `tools/e2e.ts` on `?solo=1`, run in parts, two at a time (tongue-grab step skipped as always). The new deploy steps pass.
+  Six errors, all of kinds seen before: the 32 kHz fallback on both sizes, Record video offering no clip (twice), and two of
+  timing. The can't-keep-up warning was not up yet at the test's 10 s look: it appears after 10.4 to 11.1 s on this build and
+  on the previous one, four runs each. A tune still sounded after Stop on the phone size once: a separate check went silent
+  four times of four on both builds, with clicks taking about 1.8 s.
+- A scratch check: the song player sings with the kept worklet, and the band page and a scene page open without errors.
+- Layout lint, nine sizes: 139 errors in 35 views a size (137 last time), the kinds on record: 110 half-pixel `shift`, 17
+  readouts moved further (7 to 42 px, the slow-device notice line), 12 `page-scroll` at 1728x808.
 
-Not run: `tools/plugin-e2e.ts` (fails on this edition with or without an import), the plugin's page, `rig.html` in a browser,
-recording a video, a real phone, any Safari.
+Not run: the speed bench, `tools/plugin-e2e.ts` (fails on this edition with or without an import), recording a video, a real
+phone, any Safari. Nobody has listened to the new /l/ here; upstream's owner kept it by ear, on speech only.
 
 ## Next update
 
