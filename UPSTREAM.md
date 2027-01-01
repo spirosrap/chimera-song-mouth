@@ -8,44 +8,41 @@ not merge unrelated histories or replace this tree with an upstream checkout.
 
 ## Latest synchronization
 
-Checked on 2026-12-31 (unattended daily run), through
-`05a8e93e9ac99dd3cbaf1640a92ada152b1b3489`: three first-parent commits after `f277ac4`, the merges of upstream PRs #260,
-#286 and #287, imported with `git cherry-pick -x -m 1`. No conflicts, nothing adapted, no golden fixture touched.
+Checked on 2027-01-01 (unattended daily run), through
+`15fe6d2d8013102733edef6a024a8bc6692c53df`: one first-parent commit after `05a8e93`, the merge of upstream PR #288,
+imported with `git cherry-pick -x -m 1`. No conflicts, nothing adapted.
 
 What came in:
 
-- **An idle plugin instance sleeps** (#260, `engine.rs`, `sources/glottis.rs`, `voice/human_voice.rs`, `crates/chimera-plugin`):
-  with nothing to sound for half a second the airway simulation stops until something new arrives. It is off by default and
-  only the plugin turns it on (`Engine::set_sleep`), so this website runs every sample as before. This edition builds no plugin.
-- **Your own words come back after a demo song, even after a reload** (#286, `src/ui/singing.ts`): Sing keeps the player's words
-  beside the demo song's in the browser's storage. A demo song's words that were changed count as the player's own.
-- **Speak, IPA mode: the "Not said" notice no longer covers the Speak button** (#287, `src/ui/styles.css`).
+- **Speak, English: numbers are read whole** (#288, `crates/chimera/src/phonetics/english.rs`): a point, comma or colon inside
+  a number no longer ends the phrase. "3.14" was "three. Fourteen." and is "three point one four"; "1,234" is "one thousand two
+  hundred thirty four", "9:05" is "nine o five". Groups that are not one number ("1,2,3", "16:9", dates with points) keep
+  their pauses. Sing is unchanged.
+- Upstream replaced the test that pinned the old reading (`english_decimal_does_not_create_or_remove_phrase_breaks`) with
+  `numbers_are_said_whole`, and removed two phrases with such numbers from `golden/phonetics-phrases.json` (38 to 36), because
+  they recorded the old TypeScript reading. All three files are equal to upstream's. Nothing was blessed here.
 
-Sound, old engine against new: all 80 judge renders, the demo songs, the English, Turkish, Finnish, Spanish and Mandarin
-renders and the animals are byte-identical. The engine is 1,702,668 bytes (4,310 more: the sleep code).
-Word-clarity judge: the same result file, training 18.54 %, held-out 29.67 %.
-Speed bench, both engines in turn, three times: 33.1 to 34.1 % of a core now, 33.3 to 34.2 % before.
+Stored songs and scenes: 10,995 texts from the JSON files under `public/`, read by the old and the new engine for Sing and
+for Speak: none differs.
 
-Results: 748 native tests passed (3 ignored, as before); 926 Bun tests passed (two, in `the-subway.test.ts` and
-`wasm-engine.test.ts`, hit their own 15 s and 30 s limits beside the native build and passed in 5.5 and 22 s afterwards);
-typecheck; content check (1802 files).
+Sound, old engine against new: all 80 judge renders and 18 others (the demo song, the English, Turkish, Finnish, Spanish and
+Mandarin renders, the animals) are byte-identical. The engine is 1,707,816 bytes (5,148 more). In the built site only the
+engine file changed, apart from the hashes in file names.
+Word-clarity judge: the same result file, training 18.54 %, held-out 29.67 %. No speed bench: only text reading changed.
+
+Results: 748 native tests passed (3 ignored, as before); 926 Bun tests passed; typecheck; content check (1802 files).
 
 Browser checks, system Chromium against a local preview, laptop in power-saver:
 
-- `tools/e2e.ts` on `?solo=1`, run in parts, two at a time (tongue-grab step skipped as always). The new check that the
-  "Not said" notice stays in its row passes on both sizes. Seven errors, six of them the ones recorded last time: the 32 kHz
-  fallback on both sizes, Record video offering no clip (twice), the can't-keep-up warning not up at the test's 10 s look,
-  a tune sounding after Stop on the phone size. The seventh is new on record: "the mouse didn't hold the lowest on-screen
-  key" on the phone size, once. It did not come back in three repeats on this build or on the previous one. It appears on both
-  builds when the can't-keep-up line is hidden between the test's measuring the key and pressing it: the key moves up 42 px
-  and the click misses it. That is an upstream layout fault on slow phones, not this import's.
-- Layout lint, nine sizes, 35 views a size: 135 errors (139 last time), the kinds on record: 110 half-pixel `shift`, 13
-  readouts moved further (7 to 42 px, the slow-device notice line), 12 `page-scroll` at 1728x808, the same figures as last
-  time. 2560x1440 died without a summary the first time and was run again alone.
-- A scratch check: own words typed in Sing, a demo song picked, the page reloaded, a mood picked: the own words came back.
+- `tools/e2e.ts` on `?solo=1`, run in parts, two at a time (tongue-grab step skipped as always): six errors, all recorded
+  last time: the 32 kHz fallback on both sizes, Record video offering no clip (twice), the can't-keep-up warning not up at the
+  test's 10 s look, a tune sounding after Stop on the phone size.
+- Layout lint, nine sizes, 35 views a size: 137 errors (135 last time), the kinds on record: 110 half-pixel
+  `shift`, 15 readouts moved further (7 to 42 px, the slow-device notice line), 12 `page-scroll` at 1728x808, the same
+  figures as last time. 2560x1440 died without a summary the first time, as last time, and was run again alone.
 
 Not run: `tools/plugin-e2e.ts` (fails on this edition with or without an import), the plugin in a DAW, recording a video by
-hand, a real phone, any Safari.
+hand, a real phone, any Safari. The new number readings were checked as text, not listened to.
 
 ## Next update
 
