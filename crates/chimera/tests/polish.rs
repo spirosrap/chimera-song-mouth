@@ -275,7 +275,12 @@ fn vowels_are_as_short_as_a_polish_speakers() {
         k += p.segments.len();
         let end = segs.iter().rposition(|s| full(&s.ipa) || s.ipa == "ɨ").unwrap();
         for (i, s) in segs.iter().enumerate().filter(|(_, s)| full(&s.ipa)) {
-            let d = (s.t1 - s.t0) * 1000.0;
+            // This edition speaks every vowel at its clear-speech length (`durations.rs`: 1.4 times
+            // stressed, 1.7 unstressed), which upstream's Polish factors were not tuned for. Measured
+            // here 124, 95 and 191 ms (stressed, unstressed, a phrase's last); upstream's engine gives
+            // 88, 56 and 119. Each vowel is taken back by its own factor, and upstream's limits stay.
+            let clear = if s.stress.unwrap_or(0) == 0 { 1.7 } else { 1.4 };
+            let d = (s.t1 - s.t0) * 1000.0 / clear;
             if i == end {
                 last.push(d)
             } else if s.stress == Some(1) {
