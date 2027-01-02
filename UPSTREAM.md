@@ -8,41 +8,54 @@ not merge unrelated histories or replace this tree with an upstream checkout.
 
 ## Latest synchronization
 
-Checked on 2027-01-01 (unattended daily run), through
-`15fe6d2d8013102733edef6a024a8bc6692c53df`: one first-parent commit after `05a8e93`, the merge of upstream PR #288,
-imported with `git cherry-pick -x -m 1`. No conflicts, nothing adapted.
+Checked on 2027-01-02 (unattended daily run), through
+`e6e01d3109b98602bbf5c6d104d2bbdc2f8a5726`: one first-parent commit after `15fe6d2`, the merge of upstream PR #290,
+imported with `git cherry-pick -x -m 1`.
 
 What came in:
 
-- **Speak, English: numbers are read whole** (#288, `crates/chimera/src/phonetics/english.rs`): a point, comma or colon inside
-  a number no longer ends the phrase. "3.14" was "three. Fourteen." and is "three point one four"; "1,234" is "one thousand two
-  hundred thirty four", "9:05" is "nine o five". Groups that are not one number ("1,2,3", "16:9", dates with points) keep
-  their pauses. Sing is unchanged.
-- Upstream replaced the test that pinned the old reading (`english_decimal_does_not_create_or_remove_phrase_breaks`) with
-  `numbers_are_said_whole`, and removed two phrases with such numbers from `golden/phonetics-phrases.json` (38 to 36), because
-  they recorded the old TypeScript reading. All three files are equal to upstream's. Nothing was blessed here.
+- **Polish in Speak and Sing** (#290): a fifth language chip, **PL**, beside EN/TR/ES/FI, with four example sentences in Speak.
+  Spelling rules, no dictionary (`crates/chimera/src/phonetics/polish.rs`, notes in `docs/polish.md`); `chimera render polish`.
+  Numbers are not read out in Polish yet, upstream says so.
+
+Conflicts: `README.md` (the edition's text kept) and a comment in `src/wasm/engine.ts` (upstream's wording, the edition's Greek
+sentence kept; the Greek reader still goes first).
+
+Adapted, one test and no engine change: `vowels_are_as_short_as_a_polish_speakers` (`tests/polish.rs`) failed here.
+Upstream set its Polish vowel lengths from a native speaker's recordings; this edition lengthens every spoken vowel (clear
+speech, 1.4 times stressed, 1.7 unstressed), so they come out longer:
+
+| mean vowel length | upstream's engine | this edition |
+| --- | --- | --- |
+| stressed | 88.4 ms | 123.7 ms |
+| unstressed | 55.7 ms | 94.7 ms |
+| a phrase's last | 119.2 ms | 190.7 ms |
+
+The test now takes each vowel back by its own factor, and upstream's limits stay as written. **The owner's to decide:** Polish
+Speak keeps the clear-speech lengths, as Turkish, Finnish, Spanish and Mandarin do; California is the one reading without them.
 
 Stored songs and scenes: 10,995 texts from the JSON files under `public/`, read by the old and the new engine for Sing and
 for Speak: none differs.
 
 Sound, old engine against new: all 80 judge renders and 18 others (the demo song, the English, Turkish, Finnish, Spanish and
-Mandarin renders, the animals) are byte-identical. The engine is 1,707,816 bytes (5,148 more). In the built site only the
-engine file changed, apart from the hashes in file names.
-Word-clarity judge: the same result file, training 18.54 %, held-out 29.67 %. No speed bench: only text reading changed.
+Mandarin renders, the animals) are byte-identical. The engine is 1,740,989 bytes (33,173 more).
+Word-clarity judge: the same result file, training 18.54 %, held-out 29.67 %. It knows English only, so it says nothing about
+Polish. No speed bench: only text reading changed.
 
-Results: 748 native tests passed (3 ignored, as before); 926 Bun tests passed; typecheck; content check (1802 files).
+Results: 772 native tests passed (3 ignored, as before); 931 Bun tests passed; typecheck; content check (1802 files).
 
 Browser checks, system Chromium against a local preview, laptop in power-saver:
 
-- `tools/e2e.ts` on `?solo=1`, run in parts, two at a time (tongue-grab step skipped as always): six errors, all recorded
+- `tools/e2e.ts` on `?solo=1`, run in parts, two at a time (tongue-grab step skipped as always): six errors, the same as
   last time: the 32 kHz fallback on both sizes, Record video offering no clip (twice), the can't-keep-up warning not up at the
   test's 10 s look, a tune sounding after Stop on the phone size.
-- Layout lint, nine sizes, 35 views a size: 137 errors (135 last time), the kinds on record: 110 half-pixel
-  `shift`, 15 readouts moved further (7 to 42 px, the slow-device notice line), 12 `page-scroll` at 1728x808, the same
-  figures as last time. 2560x1440 died without a summary the first time, as last time, and was run again alone.
+- Layout lint, nine sizes, 35 views a size: 130 errors (137 last time), the kinds on record: 110 half-pixel
+  `shift`, 8 readouts moved further (24 or 42 px, the slow-device notice line), 12 `page-scroll` at 1728x808.
+- Polish by hand-written script at 1280x800: the chip, the examples, a spoken sentence (sound, right IPA), a sung line split into the
+  right syllables, and chip and words kept over a reload; no page errors.
 
 Not run: `tools/plugin-e2e.ts` (fails on this edition with or without an import), the plugin in a DAW, recording a video by
-hand, a real phone, any Safari. The new number readings were checked as text, not listened to.
+hand, a real phone, any Safari. Nobody has listened to the Polish of this edition.
 
 ## Next update
 
